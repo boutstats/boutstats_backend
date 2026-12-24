@@ -1,0 +1,353 @@
+// use prisma-8
+
+capabilities {
+  +postgres16
+  +postgresDriver
+}
+
+model Athlete {
+  id         Uuid     @id @onCreate(uuid())
+  givenName  String?
+  familyName String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @onUpdate(now())
+
+  identities     ExternalAthleteIdentity[]
+  clubs          AthleteClub[]
+  matchesAsA     Match[]                   @relation("MatchAthleteA")
+  matchesAsB     Match[]                   @relation("MatchAthleteB")
+  matchesWon     Match[]                   @relation("MatchWinner")
+  ratingHistory  RatingHistory[]
+  currentRatings CurrentRating[]
+  snapshots      PublishedRatingSnapshot[]
+  savedBy        SavedAthlete[]
+
+  @@map("athlete")
+}
+
+model ExternalAthleteIdentity {
+  id         Uuid     @id @onCreate(uuid())
+  source     String
+  sourceKey  String
+  athleteId  Uuid?
+  status     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @onUpdate(now())
+
+  athlete Athlete? @relation(fields: [athleteId], references: [id], onDelete: SetNull)
+
+  @@unique([source, sourceKey])
+  @@map("external_athlete_identity")
+}
+
+model Club {
+  id        Uuid     @id @onCreate(uuid())
+  name      String
+  region    String?
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @onUpdate(now())
+
+  athletes AthleteClub[]
+  savedBy  SavedClub[]
+
+  @@map("club")
+}
+
+model AthleteClub {
+  id         Uuid      @id @onCreate(uuid())
+  athleteId  Uuid
+  clubId     Uuid
+  discipline String?
+  startsOn   Date?
+  endsOn     Date?
+  createdAt  DateTime  @default(now())
+
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  club    Club    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@index([athleteId, clubId])
+  @@map("athlete_club")
+}
+
+model Discipline {
+  id    Uuid   @id @onCreate(uuid())
+  code  String @unique
+  sport String
+
+  series       TournamentSeries[]
+  tournaments  Tournament[]
+  divisions    Division[]
+  weightClasses WeightClass[]
+  matches      Match[]
+
+  @@map("discipline")
+}
+
+model TournamentSeries {
+  id             Uuid    @id @onCreate(uuid())
+  name           String
+  normalizedName String
+  disciplineId   Uuid
+  state          String?
+  prestigeNote   String?
+  description    String?
+
+  discipline  Discipline   @relation(fields: [disciplineId], references: [id])
+  tournaments Tournament[]
+
+  @@map("tournament_series")
+}
+
+model Tournament {
+  id             Uuid      @id @onCreate(uuid())
+  seriesId       Uuid?
+  name           String
+  normalizedName String
+  disciplineId   Uuid
+  startsOn       Date?
+  endsOn         Date?
+  state          String?
+  season         String?
+  status         String?
+  eventType      String?
+  organizer      String?
+  sourceUrl      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @onUpdate(now())
+
+  series     TournamentSeries?            @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  discipline Discipline                   @relation(fields: [disciplineId], references: [id])
+  identities ExternalTournamentIdentity[]
+  matches    Match[]
+
+  @@map("tournament")
+}
+
+model ExternalTournamentIdentity {
+  id           Uuid   @id @onCreate(uuid())
+  source       String
+  sourceKey    String
+  tournamentId Uuid
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([source, sourceKey])
+  @@map("external_tournament_identity")
+}
+
+model Division {
+  id           Uuid   @id @onCreate(uuid())
+  code         String
+  label        String
+  disciplineId Uuid
+  aliases      String[]
+
+  discipline Discipline @relation(fields: [disciplineId], references: [id])
+  matches    Match[]
+
+  @@unique([disciplineId, code])
+  @@map("division")
+}
+
+model WeightClass {
+  id           Uuid   @id @onCreate(uuid())
+  code         String
+  label        String
+  disciplineId Uuid
+  aliases      String[]
+
+  discipline Discipline @relation(fields: [disciplineId], references: [id])
+  matches    Match[]
+
+  @@unique([disciplineId, code])
+  @@map("weight_class")
+}
+
+model Match {
+  id              Uuid      @id @onCreate(uuid())
+  eventDate       Date?
+  tournamentId    Uuid?
+  athleteAId      Uuid
+  athleteBId      Uuid
+  winnerAthleteId Uuid?
+  outcome         String?
+  method          String?
+  disciplineId    Uuid
+  divisionId      Uuid?
+  weightClassId   Uuid?
+  status          String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @onUpdate(now())
+
+  tournament  Tournament?     @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  athleteA    Athlete         @relation("MatchAthleteA", fields: [athleteAId], references: [id])
+  athleteB    Athlete         @relation("MatchAthleteB", fields: [athleteBId], references: [id])
+  winner      Athlete?        @relation("MatchWinner", fields: [winnerAthleteId], references: [id], onDelete: SetNull)
+  discipline  Discipline      @relation(fields: [disciplineId], references: [id])
+  division    Division?       @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  weightClass WeightClass?    @relation(fields: [weightClassId], references: [id], onDelete: SetNull)
+  revisions   MatchRevision[]
+
+  @@map("match")
+}
+
+model MatchRevision {
+  id             Uuid      @id @onCreate(uuid())
+  matchId        Uuid
+  source         String
+  externalKey    String?
+  availableAt    DateTime?
+  version        Int
+  provenance     String?
+  reason         String?
+  createdAt      DateTime  @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, version])
+  @@map("match_revision")
+}
+
+model ImportRun {
+  id              Uuid      @id @onCreate(uuid())
+  source          String
+  startedAt       DateTime  @default(now())
+  finishedAt      DateTime?
+  contractVersion String?
+  processedCount  Int       @default(0)
+  storedCount     Int       @default(0)
+  errorCount      Int       @default(0)
+  status          String
+  notes           String?
+
+  @@map("import_run")
+}
+
+model ReviewItem {
+  id         Uuid     @id @onCreate(uuid())
+  reason     String
+  entityType String
+  entityKey  String
+  status     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @onUpdate(now())
+
+  @@index([status])
+  @@map("review_item")
+}
+
+model RatingRun {
+  id               Uuid      @id @onCreate(uuid())
+  snapshotId       String
+  cutoffAt         DateTime
+  algorithmVersion String
+  params           Json?
+  diagnostics      Json?
+  status           String
+  computedAt       DateTime?
+
+  history         RatingHistory[]
+  currentRatings  CurrentRating[]
+  publishedAs     PublishedRatingVersion[]
+  snapshots       PublishedRatingSnapshot[]
+
+  @@map("rating_run")
+}
+
+model RatingHistory {
+  id         Uuid     @id @onCreate(uuid())
+  runId      Uuid
+  athleteId  Uuid
+  pool       String
+  eventDate  Date
+  rating     Decimal(as: string)
+  rd         Decimal(as: string)?
+
+  run     RatingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  athlete Athlete   @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, athleteId, pool, eventDate])
+  @@map("rating_history")
+}
+
+model CurrentRating {
+  id           Uuid     @id @onCreate(uuid())
+  runId        Uuid
+  athleteId    Uuid
+  pool         String
+  rating       Decimal(as: string)
+  rd           Decimal(as: string)?
+  lastBoutDate Date?
+  eligibility  String
+
+  run     RatingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  athlete Athlete   @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, athleteId, pool])
+  @@map("current_rating")
+}
+
+model PublishedRatingVersion {
+  id          Uuid     @id @onCreate(uuid())
+  pool        String   @unique
+  activeRunId Uuid
+  publishedAt DateTime @default(now())
+
+  activeRun RatingRun @relation(fields: [activeRunId], references: [id])
+
+  @@map("published_rating_version")
+}
+
+model PublishedRatingSnapshot {
+  id             Uuid     @id @onCreate(uuid())
+  publishedRunId Uuid
+  snapshotDate   Date
+  athleteId      Uuid
+  values         Json
+
+  publishedRun RatingRun @relation(fields: [publishedRunId], references: [id], onDelete: Cascade)
+  athlete      Athlete   @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([publishedRunId, snapshotDate, athleteId])
+  @@map("published_rating_snapshot")
+}
+
+model User {
+  id          Uuid     @id @onCreate(uuid())
+  email       String?  @unique
+  displayName String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @onUpdate(now())
+
+  savedAthletes SavedAthlete[]
+  savedClubs    SavedClub[]
+
+  @@map("app_user")
+}
+
+model SavedAthlete {
+  id        Uuid     @id @onCreate(uuid())
+  userId    Uuid
+  athleteId Uuid
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, athleteId])
+  @@map("saved_athlete")
+}
+
+model SavedClub {
+  id        Uuid     @id @onCreate(uuid())
+  userId    Uuid
+  clubId    Uuid
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clubId])
+  @@map("saved_club")
+}
