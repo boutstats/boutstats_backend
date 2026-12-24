@@ -1,26 +1,48 @@
 # boutstats.com — Backend
 
-Серверная часть сервиса статистики и рейтингов юных борцов: разрешённые данные, API, хранение и техническая интеграция внешнего рейтингового ядра.
+Серверная часть сервиса статистики и рейтингов юных борцов: разрешённые данные, API, хранение фактов и техническая интеграция внешнего рейтингового ядра.
 
-**Статус:** до инициализации приложения. Никакой функциональности, сборки, подключения БД или деплоя пока не подтверждено.
+**Статус:** локальный bootstrap BOUT-001.1. Есть NestJS API и синтетический ingestion на in-memory store. Prisma, PostgreSQL, Railway и реальный источник не подключены.
 
 ## Стек
 
-NestJS · Prisma ORM · PostgreSQL (единственная production БД). Размещение backend и БД планируется на Railway. Выбор конкретных стабильных совместимых версий и настройка среды — отдельная задача согласно D-018.
-
-Отдельных dev/test/staging БД не создаём. Development/CI используют mock/in-memory зависимости и синтетические fixtures. Любой доступ к реальной БД, миграции и деплой — только после отдельного явного согласования владельца.
+NestJS · TypeScript. Утверждённый стек также включает Prisma ORM и PostgreSQL; в этой задаче БД не создавалась, хранение синтетических прогонов — in-memory. Конкретные версии зафиксированы в `package.json` и `package-lock.json` по D-018.
 
 ## Связанные репозитории
 
-- [Общепроектная документация](https://github.com/boutstats/boutstats_docs) — предназначена для спецификаций, решений и задач; канонический статус, доступ и публикацию материалов подтвердить по D-014.
+- [Общепроектная документация](https://github.com/boutstats/boutstats_docs)
 - [Frontend](https://github.com/boutstats/boutstats_frontend)
 - [Backend](https://github.com/boutstats/boutstats_backend)
 
-## Начало работы
+## Требования
 
-1. Прочитать [AGENTS.md](AGENTS.md) и согласованную задачу BOUT-XXX. Получить разрешённый доступ к актуальным docs либо копию от владельца.
-2. Выполнить BOUT-000 и получить отдельное разрешение на bootstrap. Репозиторий пока не содержит проверенной реализации, package.json, lockfile, конфигурации или тестов. После инициализации этот README должен описывать фактические требования Node.js, package manager, команды install/dev/build/lint/typecheck/test, переменные среды (без секретов).
-3. Работать локально или в CI на синтетических fixtures и mocks. Не подключаться к production по умолчанию. Отчёт — `docs/reports/BOUT-XXX.md` в данном репозитории, публикация только по разрешению.
+- Node.js `>=24.15.0` (проверено на Node.js 24.19.0)
+- npm 11
+
+Секреты и `DATABASE_URL` не требуются.
+
+## Команды
+
+```bash
+npm install
+npm run start:dev
+npm run build
+npm run start:prod
+npm run lint
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+API по умолчанию слушает [http://localhost:3001](http://localhost:3001).
+
+## Локальные endpoints
+
+- `GET /api/health` — проверка запуска
+- `GET /api/synthetic-runs/latest` — последний синтетический прогон
+- `POST /api/synthetic-runs` — ручной запуск синтетического сценария
+
+Все демонстрационные записи помечены как Synthetic Test Data. Запросы к `https://www.usawmembership.com/usaw_results` не выполняются.
 
 ## Процесс разработки
 
