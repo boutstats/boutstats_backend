@@ -1,0 +1,37 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { AppModule } from './../src/app.module.js';
+
+describe('Synthetic runs (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeEach(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    await app.init();
+  });
+
+  it('runs the synthetic scenario and returns labeled test data', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/synthetic-runs')
+      .expect(201);
+
+    expect(response.body.dataKind).toBe('synthetic-test-data');
+    expect(response.body.label).toBe('Synthetic Test Data');
+    expect(response.body.storedCount).toBe(3);
+    expect(response.body.duplicates).toBe(3);
+    expect(response.body.corrections).toBe(1);
+    expect(response.body.incomplete.length).toBeGreaterThan(0);
+    expect(response.body.ambiguous.length).toBeGreaterThan(0);
+    expect(response.body.comparison.sameCompleteBoutIds).toBe(true);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+});
