@@ -6,8 +6,10 @@ import { AppModule } from './../src/app.module.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
+  const originalDatabaseUrl = process.env.DATABASE_URL;
 
   beforeEach(async () => {
+    delete process.env.DATABASE_URL;
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -16,11 +18,28 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/api/health (GET)', () => {
-    return request(app.getHttpServer())
+  it('/api/health (GET)', async () => {
+    const response = await request(app.getHttpServer())
       .get('/api/health')
-      .expect(200)
-      .expect({ status: 'ok', service: 'boutstats-backend' });
+      .expect(200);
+
+    expect(response.body.status).toBe('ok');
+    expect(response.body.service).toBe('boutstats-backend');
+    expect(response.body.database).toMatchObject({
+      configured: false,
+      reachable: false,
+      schemaReady: false,
+    });
+  });
+
+  it('/api/catalog (GET) returns an empty catalog when the database is not configured', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/catalog')
+      .expect(200);
+
+    expect(response.body.schemaReady).toBe(false);
+    expect(response.body.athletes).toEqual([]);
+    expect(response.body.matches).toEqual([]);
   });
 
   it('/api/synthetic-runs/latest (GET) starts idle with synthetic label', async () => {
@@ -35,5 +54,10 @@ describe('AppController (e2e)', () => {
 
   afterEach(async () => {
     await app.close();
+    if (originalDatabaseUrl === undefined) {
+      delete process.env.DATABASE_URL;
+    } else {
+      process.env.DATABASE_URL = originalDatabaseUrl;
+    }
   });
 });

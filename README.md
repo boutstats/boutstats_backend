@@ -2,11 +2,11 @@
 
 Серверная часть сервиса статистики и рейтингов юных борцов: разрешённые данные, API, хранение фактов и техническая интеграция внешнего рейтингового ядра.
 
-**Статус:** локальный bootstrap BOUT-001.1. Есть NestJS API и синтетический ingestion на in-memory store. Prisma, PostgreSQL, Railway и реальный источник не подключены.
+**Статус:** Prisma ORM 8 подключён к контракту по `DATABASE.md` (PROPOSED). Приложение читает PostgreSQL через `DATABASE_URL`. Миграции на production в этой задаче не запускались. Синтетический ingestion по-прежнему использует in-memory store.
 
 ## Стек
 
-NestJS · TypeScript. Утверждённый стек также включает Prisma ORM и PostgreSQL; в этой задаче БД не создавалась, хранение синтетических прогонов — in-memory. Конкретные версии зафиксированы в `package.json` и `package-lock.json` по D-018.
+NestJS · TypeScript · Prisma ORM 8 · PostgreSQL. Конкретные версии зафиксированы в `package.json` и `package-lock.json` по D-018.
 
 ## Связанные репозитории
 
@@ -18,8 +18,15 @@ NestJS · TypeScript. Утверждённый стек также включа�
 
 - Node.js `>=24.15.0` (проверено на Node.js 24.19.0)
 - npm 11
+- PostgreSQL, доступный по `DATABASE_URL`
 
-Секреты и `DATABASE_URL` не требуются.
+## Переменные среды
+
+Скопируйте `.env.example` в `.env` или `.env.local`. Не коммитьте реальные значения.
+
+- `DATABASE_URL` — строка подключения PostgreSQL. На Railway backend используйте внутренний URL сервиса Postgres. Локально используйте публичный URL Railway.
+- `CORS_ORIGINS` — список origin frontend через запятую.
+- `PORT` — порт HTTP. Railway задаёт его сам; локально по умолчанию `3001`.
 
 ## Команды
 
@@ -32,17 +39,25 @@ npm run lint
 npm run typecheck
 npm test
 npm run test:e2e
+npm run contract:emit
+npm run db:schema
 ```
+
+`npm run db:schema` только читает схему и требует заданный `DATABASE_URL`. Команды `prisma db init`, `db update` и любые миграции не входят в текущий разрешённый объём.
 
 API по умолчанию слушает [http://localhost:3001](http://localhost:3001).
 
-## Локальные endpoints
+## Endpoints
 
-- `GET /api/health` — проверка запуска
+- `GET /api/health` — запуск API и состояние PostgreSQL
+- `GET /api/database/status` — доступность БД и список таблиц `public`
+- `GET /api/catalog` — спортсмены и схватки, если таблицы уже есть
+- `GET /api/athletes` — список спортсменов
+- `GET /api/matches` — список схваток
 - `GET /api/synthetic-runs/latest` — последний синтетический прогон
 - `POST /api/synthetic-runs` — ручной запуск синтетического сценария
 
-Все демонстрационные записи помечены как Synthetic Test Data. Запросы к `https://www.usawmembership.com/usaw_results` не выполняются.
+Все демонстрационные записи синтетического сценария помечены как Synthetic Test Data. Запросы к `https://www.usawmembership.com/usaw_results` не выполняются.
 
 ## Процесс разработки
 
