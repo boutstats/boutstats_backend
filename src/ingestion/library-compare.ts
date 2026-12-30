@@ -16,6 +16,11 @@ function completeIds(result: CrawlResult): string[] {
     .sort();
 }
 
+export interface IsolatedLibraryComparison {
+  comparison: LibraryComparison | null;
+  errorMessage: string | null;
+}
+
 export async function compareLibraries(startUrl: string): Promise<LibraryComparison> {
   const cheerioFetch = await crawlWithCheerioFetch({ startUrl });
   const crawleeCheerio = await crawlWithCrawleeCheerio({ startUrl });
@@ -46,4 +51,21 @@ export async function compareLibraries(startUrl: string): Promise<LibraryCompari
     sameIncompleteCount: cheerioIncomplete === crawleeIncomplete,
     sameAmbiguousCount: cheerioAmbiguous === crawleeAmbiguous,
   };
+}
+
+export async function compareLibrariesIsolated(
+  startUrl: string,
+): Promise<IsolatedLibraryComparison> {
+  try {
+    return {
+      comparison: await compareLibraries(startUrl),
+      errorMessage: null,
+    };
+  } catch (error) {
+    return {
+      comparison: null,
+      errorMessage:
+        error instanceof Error ? error.message : 'Library comparison failed',
+    };
+  }
 }

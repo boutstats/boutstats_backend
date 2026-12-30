@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { startFixtureServer } from '../fixtures/fixture-server.js';
 import { crawlWithCheerioFetch } from '../ingestion/cheerio-fetch.adapter.js';
 import { InMemoryBoutStore } from '../ingestion/in-memory-store.js';
-import { compareLibraries } from '../ingestion/library-compare.js';
 import type {
   AmbiguousRecord,
   CrawlError,
@@ -38,7 +37,6 @@ export class SyntheticService {
     const notes = [...this.snapshot.notes];
 
     try {
-      const comparison = await compareLibraries(`${fixture.baseUrl}/results`);
       const firstPass = await crawlWithCheerioFetch({
         startUrl: `${fixture.baseUrl}/results`,
       });
@@ -79,7 +77,7 @@ export class SyntheticService {
 
       notes.push(
         'Demo import uses Cheerio + Fetch against a local synthetic fixture server.',
-        'Crawlee CheerioCrawler was executed on the same paginated fixtures for comparison.',
+        'Crawlee comparison is a separate explicit experiment and is not started by this scenario.',
         'Playwright was not used: synthetic pages are static HTML and do not require JavaScript.',
         'No request was sent to https://www.usawmembership.com/usaw_results.',
       );
@@ -103,13 +101,7 @@ export class SyntheticService {
         ambiguous,
         errors,
         revisions: this.store.listRevisions(),
-        comparison: {
-          sameCompleteBoutIds: comparison.sameCompleteBoutIds,
-          sameIncompleteCount: comparison.sameIncompleteCount,
-          sameAmbiguousCount: comparison.sameAmbiguousCount,
-          cheerioFetchPages: comparison.cheerioFetch.pagesVisited.length,
-          crawleeCheerioPages: comparison.crawleeCheerio.pagesVisited.length,
-        },
+        comparison: null,
         startedAt: this.snapshot.startedAt,
         finishedAt: new Date().toISOString(),
         notes,

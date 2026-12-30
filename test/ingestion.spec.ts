@@ -3,7 +3,10 @@ import { crawlWithCheerioFetch } from '../src/ingestion/cheerio-fetch.adapter.js
 import { crawlWithCrawleeCheerio } from '../src/ingestion/crawlee.adapter.js';
 import { extractResultsPage } from '../src/ingestion/html-extractor.js';
 import { InMemoryBoutStore } from '../src/ingestion/in-memory-store.js';
-import { compareLibraries } from '../src/ingestion/library-compare.js';
+import {
+  compareLibraries,
+  compareLibrariesIsolated,
+} from '../src/ingestion/library-compare.js';
 import { SYNTHETIC_PAGES } from '../src/fixtures/synthetic-pages.js';
 
 describe('synthetic ingestion', () => {
@@ -74,6 +77,24 @@ describe('synthetic ingestion', () => {
       expect(comparison.sameCompleteBoutIds).toBe(true);
       expect(comparison.sameIncompleteCount).toBe(true);
     } finally {
+      await fixture.close();
+    }
+  });
+
+  it('isolates a Crawlee spawn failure from the comparison helper', async () => {
+    const fixture = await startFixtureServer();
+    const crawlee = await import('../src/ingestion/crawlee.adapter.js');
+    const spy = vi
+      .spyOn(crawlee, 'crawlWithCrawleeCheerio')
+      .mockRejectedValue(new Error('spawn ps ENOENT'));
+    try {
+      const isolated = await compareLibrariesIsolated(
+        `${fixture.baseUrl}/results`,
+      );
+      expect(isolated.comparison).toBeNull();
+      expect(isolated.errorMessage).toBe('spawn ps ENOENT');
+    } finally {
+      spy.mockRestore();
       await fixture.close();
     }
   });
