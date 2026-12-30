@@ -4,12 +4,15 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
+const FICTIONAL_DATABASE_URL =
+  'postgresql://synthetic:synthetic@203.0.113.10:5432/boutstats_isolated_fake';
+
 describe('Synthetic runs (e2e)', () => {
   let app: INestApplication<App>;
   const originalDatabaseUrl = process.env.DATABASE_URL;
 
   beforeEach(async () => {
-    process.env.DATABASE_URL = '';
+    process.env.DATABASE_URL = FICTIONAL_DATABASE_URL;
     process.env.BOUTSTATS_ISOLATE_DATABASE = '1';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -34,8 +37,8 @@ describe('Synthetic runs (e2e)', () => {
     expect(response.body.storedCount).toBe(3);
     expect(response.body.duplicates).toBe(3);
     expect(response.body.corrections).toBe(1);
-    expect(response.body.incomplete.length).toBeGreaterThan(0);
-    expect(response.body.ambiguous.length).toBeGreaterThan(0);
+    expect(response.body.incomplete).toHaveLength(1);
+    expect(response.body.ambiguous).toHaveLength(2);
     expect(
       response.body.errors.some(
         (error: { kind: string }) => error.kind === 'access-restricted',
@@ -46,9 +49,7 @@ describe('Synthetic runs (e2e)', () => {
         (error: { kind: string }) => error.kind === 'network',
       ),
     ).toBe(true);
-    if (response.body.comparison) {
-      expect(response.body.comparison.sameCompleteBoutIds).toBe(true);
-    }
+    expect(response.body.comparison).toBeNull();
   });
 
   afterEach(async () => {

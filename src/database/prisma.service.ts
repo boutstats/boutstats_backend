@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Pool } from 'pg';
+import { shouldIsolateDatabase } from '../load-env.js';
 import {
   createDatabaseClient,
   readDatabaseUrl,
@@ -16,13 +17,17 @@ const EXPECTED_TABLES = ['athlete', 'match'] as const;
 
 @Injectable()
 export class PrismaService implements OnModuleDestroy {
-  private readonly databaseUrl = readDatabaseUrl();
-  private readonly pool = this.databaseUrl
-    ? new Pool({ connectionString: this.databaseUrl })
-    : null;
-  private readonly client: DatabaseClient | null = this.databaseUrl
-    ? createDatabaseClient(this.databaseUrl)
-    : null;
+  private readonly databaseUrl = shouldIsolateDatabase()
+    ? undefined
+    : readDatabaseUrl();
+  private readonly pool =
+    this.databaseUrl && !shouldIsolateDatabase()
+      ? new Pool({ connectionString: this.databaseUrl })
+      : null;
+  private readonly client: DatabaseClient | null =
+    this.databaseUrl && !shouldIsolateDatabase()
+      ? createDatabaseClient(this.databaseUrl)
+      : null;
 
   isConfigured(): boolean {
     return this.databaseUrl !== undefined;

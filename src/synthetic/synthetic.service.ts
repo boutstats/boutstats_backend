@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { startFixtureServer } from '../fixtures/fixture-server.js';
 import { crawlWithCheerioFetch } from '../ingestion/cheerio-fetch.adapter.js';
 import { InMemoryBoutStore } from '../ingestion/in-memory-store.js';
-import { compareLibrariesIsolated } from '../ingestion/library-compare.js';
 import type {
   AmbiguousRecord,
   CrawlError,
@@ -76,30 +75,13 @@ export class SyntheticService {
       });
       errors.push(...networkPass.errors);
 
-      const isolatedComparison = await compareLibrariesIsolated(
-        `${fixture.baseUrl}/results`,
-      );
-      if (isolatedComparison.errorMessage) {
-        errors.push({
-          url: 'local-library-comparison',
-          kind: 'parse',
-          message: `Library comparison failed: ${isolatedComparison.errorMessage}`,
-        });
-        notes.push(
-          'Optional Crawlee comparison did not complete; the Cheerio + Fetch scenario continued.',
-        );
-      }
-
       notes.push(
         'Demo import uses Cheerio + Fetch against a local synthetic fixture server.',
-        isolatedComparison.comparison
-          ? 'Crawlee CheerioCrawler was executed on the same paginated fixtures as an isolated comparison.'
-          : 'Crawlee comparison is optional and is not required for the Cheerio + Fetch scenario.',
+        'Crawlee comparison is a separate explicit experiment and is not started by this scenario.',
         'Playwright was not used: synthetic pages are static HTML and do not require JavaScript.',
         'No request was sent to https://www.usawmembership.com/usaw_results.',
       );
 
-      const comparison = isolatedComparison.comparison;
       this.snapshot = {
         dataKind: 'synthetic-test-data',
         label: 'Synthetic Test Data',
@@ -119,15 +101,7 @@ export class SyntheticService {
         ambiguous,
         errors,
         revisions: this.store.listRevisions(),
-        comparison: comparison
-          ? {
-              sameCompleteBoutIds: comparison.sameCompleteBoutIds,
-              sameIncompleteCount: comparison.sameIncompleteCount,
-              sameAmbiguousCount: comparison.sameAmbiguousCount,
-              cheerioFetchPages: comparison.cheerioFetch.pagesVisited.length,
-              crawleeCheerioPages: comparison.crawleeCheerio.pagesVisited.length,
-            }
-          : null,
+        comparison: null,
         startedAt: this.snapshot.startedAt,
         finishedAt: new Date().toISOString(),
         notes,
