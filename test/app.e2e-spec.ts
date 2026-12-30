@@ -9,7 +9,8 @@ describe('AppController (e2e)', () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
 
   beforeEach(async () => {
-    delete process.env.DATABASE_URL;
+    process.env.DATABASE_URL = '';
+    process.env.BOUTSTATS_ISOLATE_DATABASE = '1';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

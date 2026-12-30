@@ -12,7 +12,7 @@ describe('PrismaService', () => {
   });
 
   it('reports that the database is not configured when DATABASE_URL is missing', async () => {
-    delete process.env.DATABASE_URL;
+    process.env.DATABASE_URL = '';
     const service = new PrismaService();
 
     await expect(service.getHealth()).resolves.toEqual({

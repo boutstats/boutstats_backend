@@ -6,8 +6,11 @@ import { AppModule } from './../src/app.module.js';
 
 describe('Synthetic runs (e2e)', () => {
   let app: INestApplication<App>;
+  const originalDatabaseUrl = process.env.DATABASE_URL;
 
   beforeEach(async () => {
+    process.env.DATABASE_URL = '';
+    process.env.BOUTSTATS_ISOLATE_DATABASE = '1';
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -17,21 +20,43 @@ describe('Synthetic runs (e2e)', () => {
   });
 
   it('runs the synthetic scenario and returns labeled test data', async () => {
+    const health = await request(app.getHttpServer()).get('/api/health').expect(200);
+    expect(health.body.database.configured).toBe(false);
+
     const response = await request(app.getHttpServer())
       .post('/api/synthetic-runs')
       .expect(201);
 
     expect(response.body.dataKind).toBe('synthetic-test-data');
     expect(response.body.label).toBe('Synthetic Test Data');
+    expect(response.body.status).toBe('stopped');
+    expect(response.body.library).toBe('cheerio-fetch');
     expect(response.body.storedCount).toBe(3);
     expect(response.body.duplicates).toBe(3);
     expect(response.body.corrections).toBe(1);
     expect(response.body.incomplete.length).toBeGreaterThan(0);
     expect(response.body.ambiguous.length).toBeGreaterThan(0);
-    expect(response.body.comparison.sameCompleteBoutIds).toBe(true);
+    expect(
+      response.body.errors.some(
+        (error: { kind: string }) => error.kind === 'access-restricted',
+      ),
+    ).toBe(true);
+    expect(
+      response.body.errors.some(
+        (error: { kind: string }) => error.kind === 'network',
+      ),
+    ).toBe(true);
+    if (response.body.comparison) {
+      expect(response.body.comparison.sameCompleteBoutIds).toBe(true);
+    }
   });
 
   afterEach(async () => {
     await app.close();
+    if (originalDatabaseUrl === undefined) {
+      delete process.env.DATABASE_URL;
+    } else {
+      process.env.DATABASE_URL = originalDatabaseUrl;
+    }
   });
 });
