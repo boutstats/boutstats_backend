@@ -27,6 +27,7 @@ NestJS · TypeScript · Prisma ORM 8 · PostgreSQL. Конкретные вер�
 - `DATABASE_URL` — строка подключения PostgreSQL. На Railway backend используйте внутренний URL сервиса Postgres. Локально используйте публичный URL Railway.
 - `CORS_ORIGINS` — список origin frontend через запятую.
 - `PORT` — порт HTTP. Railway задаёт его сам; локально по умолчанию `3001`.
+- `BOUTSTATS_SYNTHETIC_CATALOG_API` — включает изолированный `GET /api/synthetic/tournaments` вне `NODE_ENV=test`. По умолчанию маршрут выключен и не связан с публичным каталогом.
 
 ## Команды
 
@@ -56,8 +57,9 @@ API по умолчанию слушает [http://localhost:3001](http://localh
 - `GET /api/matches` — список схваток
 - `GET /api/synthetic-runs/latest` — последний синтетический прогон
 - `POST /api/synthetic-runs` — ручной запуск синтетического сценария
+- `GET /api/synthetic/tournaments` — изолированный синтетический каталог наблюдений; доступен в test-режиме или при `BOUTSTATS_SYNTHETIC_CATALOG_API=1`
 
-Все демонстрационные записи синтетического сценария помечены как Synthetic Test Data. Запросы к `https://www.usawmembership.com/usaw_results` не выполняются.
+Все демонстрационные записи синтетического сценария помечены как Synthetic Test Data. Запросы к `https://www.usawmembership.com/usaw_results` не выполняются. Синтетический каталог читает заранее загруженные in-memory наблюдения и не запускает скрейпинг на каждый HTTP-запрос.
 
 Предварительный контракт внешнего рейтингового ядра находится в `src/rating-engine`. Mock-ответы содержат заранее заданные вымышленные значения и не являются рассчитанным рейтингом. Production-публикация рейтингов в текущем объёме не реализована.
 
