@@ -2,30 +2,28 @@
 
 ## Задача
 - ID: BOUT-003.1
-- Статус: **BLOCKED** для реального пилота (D-005); реализация и локальные технические проверки выполнены, технический результат передаётся на независимый review. GitHub publication gate снят.
+- Статус: **READY_FOR_REVIEW**. Реальный пилот остаётся **BLOCKED** (D-005/D-012 OPEN).
 - Дата: 31.12.2026.
-- Task: поручение владельца; [PROPOSED спецификация](https://github.com/boutstats/boutstats_docs/blob/32ac78788ad70c5f64a85b819beb41f41687fe8a/docs/tasks/BOUT-003.1.md), [docs PR #8](https://github.com/boutstats/boutstats_docs/pull/8), [backend Issue #10](https://github.com/boutstats/boutstats_backend/issues/10).
-- Версия контекста: backend main `53226ad283b49edd3707b0042dba4c2e8d99507f`; docs main `2339a15e1da9f08c01247ffa2baf6aafe258e669`. Оба сравнения с main — identical. Дополнительный [BOUT-003](https://github.com/boutstats/boutstats_docs/blob/5181a9723bc466af416c1181122185bc41ce2ee1/docs/reports/BOUT-003.md), [PR #5](https://github.com/boutstats/boutstats_docs/pull/5) — открыт, не merged, head совпадает.
-- Прочитаны AGENTS.md обоих repo, DATA_SOURCES, DATA_CONTRACT, DATABASE, DECISIONS, ARCHITECTURE, PROJECT_CONTEXT, GITHUB_WORKFLOW, README, REPORT_TEMPLATE, отчёты backend BOUT-001.1, BOUT-001.2, BOUT-002, BOUT-003.
-- Локальные вложения DATA_SOURCES, DECISIONS, GITHUB_WORKFLOW, PROJECT_CONTEXT, PROJECT_INSTRUCTIONS, REPORT_TEMPLATE, ROADMAP и BOUT-000 отличаются от GitHub; ARCHITECTURE, DATABASE, QA, RATING_MODEL, REQUIREMENTS и BOUT-001 совпадают по git blob SHA. Использован GitHub по указанным владельцем ревизиям, а не более старые вложения. Вложения не изменялись.
-- Целевые репозитории: [backend](https://github.com/boutstats/boutstats_backend), [docs](https://github.com/boutstats/boutstats_docs). Все три repo public, как зафиксировано D-014 в канонических AGENTS/DECISIONS.
-- База: main в обоих repo, рабочая ветка `task/bout-003.1-usaw-data-adapter`. При первоначальном запуске GitHub connector позволил прочитать снимки, но запретил создание Issue и веток (403). После установки владельцем приложения для boutstats права записи восстановлены, обе main повторно сверены (identical), Issue и ветки созданы. Для локального git worktree исходные blob SHA и деревья проверены: backend `b8123ee245c75a9dfb0de98c579ae6a310d7268d`, docs `d67056e564af7e72397cc7a9be7ea9fe6469c37b`. Локальные baseline-коммиты воспроизводят эти деревья, а не историю remote; SHA локальных task-коммитов не являются GitHub head.
+- Task: поручение владельца на QA review fix; [PROPOSED спецификация](https://github.com/boutstats/boutstats_docs/blob/task/bout-003.1-usaw-data-adapter/docs/tasks/BOUT-003.1.md), [docs PR #8](https://github.com/boutstats/boutstats_docs/pull/8), [backend PR #11](https://github.com/boutstats/boutstats_backend/pull/11), [backend Issue #10](https://github.com/boutstats/boutstats_backend/issues/10).
+- Reviewed SHA до этого прохода: backend `f3169bf2d3f6de2b1956150bb813d63dcd0b9c76`; docs `32ac78788ad70c5f64a85b819beb41f41687fe8a`.
+- Версия контекста: backend main `53226ad283b49edd3707b0042dba4c2e8d99507f`; docs main `2339a15e1da9f08c01247ffa2baf6aafe258e669`. Дополнительный [BOUT-003](https://github.com/boutstats/boutstats_docs/blob/5181a9723bc466af416c1181122185bc41ce2ee1/docs/reports/BOUT-003.md), [PR #5](https://github.com/boutstats/boutstats_docs/pull/5) — открыт, не merged.
+- Прочитаны README, AGENTS.md, PROJECT_CONTEXT.md, DECISIONS.md, GITHUB_WORKFLOW.md, QA.md, REPORT_TEMPLATE.md, DATA_SOURCES.md, ARCHITECTURE.md, task `docs/tasks/BOUT-003.1.md` и предыдущий отчёт.
+- Целевые репозитории: [backend](https://github.com/boutstats/boutstats_backend), [docs](https://github.com/boutstats/boutstats_docs). Frontend не изменялся.
+- База: main в обоих repo, рабочая ветка `task/bout-003.1-usaw-data-adapter`.
 
 ## Результат
-
-Новый отдельный изолированный модуль `src/ingestion/usaw-catalog`.
-Существующий synthetic ingestion/contract, NestJS routes, AppModule,
-Prisma, пакетный manifest/lockfile и BOUT-004 не менялись.
-
-| Файл | Назначение |
-|---|---|
-| src/ingestion/usaw-catalog/catalog.dto.ts | PROPOSED DTO, ограничения и структурированный результат |
-| src/ingestion/usaw-catalog/catalog.adapter.ts | явный изолированный вызов Native Fetch, проверка доступа/URL, bounded read, Cheerio parse, календарь и диагностика |
-| src/ingestion/usaw-catalog/catalog-index.ts | временный индекс наблюдений, дедупликация и конфликт кандидата |
-| src/fixtures/usaw-catalog-pages.ts | придуманные синтетические HTML-страницы по колонкам/шаблонам ссылок BOUT-003 |
-| src/ingestion/usaw-catalog/catalog.adapter.spec.ts | 38 синтетических unit tests, включая негативные сценарии |
-| docs/reports/BOUT-003.1.md | настоящий отчёт |
-| docs repo: docs/tasks/BOUT-003.1.md | PROPOSED спецификация |
+- Цель и выполненная работа: точечно закрыто замечание QA. В `fetchUsawCatalog()` синтетический режим больше не принимает глобальный Native Fetch через `fetchImpl`. Mock Fetch в тестах сохранён. Live-режим без `sourceAccessConfirmed: true` по-прежнему отклоняется до I/O. Архитектура адаптера, зависимости, Prisma, frontend и математическое ядро не менялись.
+- Исправление review:
+  1. Синтетический режим отклоняет прямую передачу `fetch` / `globalThis.fetch` до выполнения запроса.
+  2. Injected mock Fetch остаётся допустимым и используется существующими тестами.
+  3. Добавлены регрессии: отказ глобального Native Fetch до I/O; mock Fetch работает; live без подтверждения отклоняется до I/O.
+  4. Ограничения синтетического интерфейса и требования к mock-зависимостям записаны в task MD, JSDoc адаптера и этот отчёт.
+- Изменённые файлы и причины:
+  - `src/ingestion/usaw-catalog/catalog.adapter.ts` — guard синтетического режима против глобального Native Fetch; документация интерфейса.
+  - `src/ingestion/usaw-catalog/catalog.adapter.spec.ts` — регрессии QA.
+  - `docs/reports/BOUT-003.1.md` — этот отчёт.
+  - docs repo: `docs/tasks/BOUT-003.1.md` — ограничения synthetic/`fetchImpl` и live gate.
+- Вне scope (не изменено; математическое ядро — отдельный разработчик): архитектура адаптера, новые зависимости, Prisma schema/migrations, production PostgreSQL, frontend, BOUT-004, live GET к USA Wrestling, merge, deploy.
 
 ### Поведение и ограничения
 
@@ -39,12 +37,21 @@ Prisma, пакетный manifest/lockfile и BOUT-004 не менялись.
 - Дедуп в пределах страницы по (dataKind, source, candidate ID), одинаковая мета повторно не увеличивает count; противоречащая мета исключает кандидата. Временный индекс повторных прогонов исключает дубли и конфликты без overwrite; состояние только in-memory, не durable import и не решение D-012. `retrievedAt` не участвует в идентичности.
 - Синтетические записи имеют `dataKind=synthetic-test-data`. Live-режим существует как явный вызов с `sourceAccessConfirmed: true`, не запускается автоматически. Флаг — технический gate, а не подтверждение прав владельца источника; до решения не использовать.
 
+### Синтетический интерфейс и mock-зависимости
+
+- `mode: 'synthetic'` требует injected `fetchImpl`. Это mock, который возвращает синтетический HTML/`Response`.
+- Прямая передача глобального Native Fetch (`fetch`, `globalThis.fetch` или захваченная на загрузке модуля ссылка процесса) отклоняется исключением `Synthetic mode rejects global Native Fetch; inject a mock fetch` до I/O.
+- Guard сравнивает идентичность функции. Он не распознаёт произвольную обёртку, которая внутри вызывает Native Fetch. Такая обёртка запрещена контрактом mock-зависимости: mock не должен делегировать глобальному Fetch, ходить в сеть или читать production-данные.
+- `mode: 'live'` без `sourceAccessConfirmed === true` отклоняется исключением `Explicit synthetic fetch or confirmed live access required` до I/O.
+- Тесты передают `vi.fn<typeof fetch>()` либо локальную mock-реализацию. Регрессия прямой передачи глобального Fetch использует `undici` MockAgent только как сетевой предохранитель теста; пакетный manifest не менялся.
+
 ### Изолированный результат: PROPOSED DTO
 
 Фактический запуск собранного JavaScript с injected synthetic Fetch вернул
-`status=ok`, `pagesRequested=1`, `rowsScanned=2`, `duplicates=0`,
-`truncated=false`, 2 записей, `issues=[]`. Ни один реальный запрос
-не выполнялся. Ниже первая вымышленная запись из вывода:
+`status=ok`, `pagesRequested=1`, `rowsScanned=2`, 2 записи, `issues=[]`.
+Тот же dist-запуск отклонил `fetchImpl: fetch` и `mode: 'live'` без
+`sourceAccessConfirmed`. Ни один реальный запрос не выполнялся.
+Первая вымышленная запись сохраняет прежнюю форму DTO:
 
 ```json
 {
@@ -56,7 +63,7 @@ Prisma, пакетный manifest/lockfile и BOUT-004 не менялись.
   "resultsUrl": "https://www.usawmembership.com/usaw_results/900000001/results",
   "placementsUrl": "https://www.usawmembership.com/usaw_results/900000001/placements",
   "catalogUrl": "https://www.usawmembership.com/usaw_results",
-  "retrievedAt": "2026-12-31T07:41:13.503Z"
+  "retrievedAt": "ISO UTC datetime наблюдения"
 }
 ```
 
@@ -87,13 +94,11 @@ D-005 OPEN, и условия владельца текущей задачи д�
 метаданных правообладателем либо иное явное основание не предоставлено.
 Это не подтверждённая техническая блокировка HTTP, а незакрытый gate
 допустимости. Без повторного исследования библиотеки и без юридического
-заключения. При появлении основания и разрешении владельца можно
-выполнить ровно один контрольный запрос в изолированном процессе;
-не открывать action URL, не сохранять HTML. D-005/D-012 остаются OPEN.
+заключения. D-005/D-012 остаются OPEN.
 
 ## Prisma mapping (предложение; без реализации сохранения)
 
-Актуальная схема `src/prisma/contract.prisma`.
+Актуальная схема `src/prisma/contract.prisma`. Mapping не менялся в этом проходе.
 
 | DTO | Возможное сопоставление | Ограничение |
 |---|---|---|
@@ -107,79 +112,50 @@ D-005 OPEN, и условия владельца текущей задачи д�
 | dataKind | нет прямой колонки | synthetic запрещено записывать в production |
 | disciplineId | Tournament.disciplineId (обязательный) | каталог не даёт дисциплину; нельзя создавать неизвестную/фиктивную Discipline |
 
-Предложенный будущий алгоритм после D-005/D-012: в транзакции искать
-identity (source, sourceKey); при конфликтующих наблюдениях — отдельная
-проверка, не merge по названию. Новый Tournament + ExternalTournamentIdentity
-создавать только при подтверждённой дисциплине и правиле идентичности, с
-обработкой уникального ограничения. Для известных identity обновлять только
-согласованные метаданные, сохраняя provenance наблюдений после решения о
-контракте/схеме. Сейчас хранение заблокировано даже без вопроса доступа,
-поскольку disciplineId обязателен. Не вводить таблицы, миграции, seed,
-фиктивную дисциплину, SQL или production-соединения в этой задаче.
+Хранение заблокировано даже без вопроса доступа, поскольку disciplineId обязателен. Не вводить таблицы, миграции, seed, фиктивную дисциплину, SQL или production-соединения в этой задаче.
 
 ## Критерии приёмки
 
 | Критерий | Статус | Доказательство |
 |---|---|---|
 | Отдельный адаптер | pass | код модуля + сборка |
-| Event ID, DTO, даты, trusted URLs | pass (synthetic) | тесты и JSON |
-| Повтор, no duplicates, conflict, ограничения, отсутствие полей | pass | 38 новых тестов |
+| Event ID, DTO, даты, trusted URLs | pass (synthetic) | существующие тесты |
+| Повтор, no duplicates, conflict, ограничения, отсутствие полей | pass | существующие синтетические тесты |
+| Синтетический режим отклоняет глобальный Native Fetch до I/O | pass | регрессии `fetch` и `globalThis.fetch`; MockAgent `intercepted=0` |
+| Mock Fetch остаётся допустимым | pass | существующие тесты и отдельная mock-реализация |
+| Live без `sourceAccessConfirmed` отклоняется до I/O | pass | spy на `globalThis.fetch` не вызывался |
 | Реальные неперсональные metadata или конкретный blocker | pass (blocker) | pilot BLOCKED: отсутствует подтверждённое основание D-005 |
-| Соответствие Prisma | pass (analysis) | таблица выше; обязательная дисциплина блокирует write |
-| Архитектура не затронута | pass | только новые файлы в целевых repo |
+| Соответствие Prisma | pass (analysis) | mapping без изменения схемы |
+| Архитектура не затронута | pass | точечный guard и тесты; границы модуля сохранены |
 | Production/математика/frontend/BOUT-004 | pass | не изменены и не вызывались |
-| Issue, remote publication, PR | доступ восстановлен | Issue #10, обе task-ветки и docs PR #8 созданы; backend PR и итоговый head SHA фиксируются в Issue #10 при завершении публикации |
+| Issue, remote publication, PR | pass | существующие Issue #10, backend PR #11, docs PR #8 обновляются этим проходом |
 | Подтверждение live-формата и устойчивости ID | not-run | нет разрешённого live-запуска |
 
 ## Проверки
 
-Снимок исходников загружен через GitHub connector, проверены blob SHA и
-tree SHA. Node 24.24.0, npm 11.21.3. `npm ci --ignore-scripts --no-audit
---no-fund --fetch-retries=0 --fetch-timeout=10000` завершена (626 packages),
-без изменения версий. Зафиксированы Cheerio 1.2.0, Vitest 5.1.2. Вывод
-npm содержит предупреждение окружения unknown env config http-proxy и
-deprecation существующих транзитивных пакетов при установке; зависимости
-не обновлялись. Проверки выполнялись с `NODE_ENV=test`,
-`BOUTSTATS_ISOLATE_DATABASE=1`, `DATABASE_URL=''`; не запускался сервер
-production и не использовалась БД.
+Node.js v24.19.0, npm 11.17.0. Зависимости не устанавливались заново и не обновлялись. Проверки выполнялись с изоляцией тестов Vitest: `NODE_ENV=test`, `BOUTSTATS_ISOLATE_DATABASE=1`, `DATABASE_URL=''`. Production-сервер и БД не использовались. Вывод npm содержит предупреждение окружения unknown env config `devdir`.
 
 | Команда | Результат | Ограничения |
 |---|---|---|
-| npm test | exit 0, 8 files / 82 tests passed | synthetic, mocks |
+| npm test | exit 0, 8 files / 87 tests passed | synthetic, mocks; +5 регрессий к предыдущим 82 |
 | npm run test:e2e | exit 0, 3 files / 6 passed | существующие e2e, изолированная БД |
 | npm run typecheck | exit 0 | tsconfig.build.json |
-| npm run lint | exit 0, без замечаний к коду | oxlint; предупреждение npm среды |
+| npm run lint | exit 0, без замечаний к коду | oxlint --type-aware src/ test/ |
 | npm run build | exit 0 | Nest build |
-| vitest run src/ingestion/usaw-catalog/catalog.adapter.spec.ts | exit 0, 38 passed | injected synthetic fetch; no source GET |
-| изолированный вызов dist | exit 0, 2 вымышленных DTO | без real source / API |
+| vitest run src/ingestion/usaw-catalog/catalog.adapter.spec.ts | exit 0, 43 passed | injected synthetic fetch; no source GET |
+| изолированный вызов dist | exit 0, 2 вымышленных DTO; native Fetch и live без флага отклонены | без real source / API |
 | real GET / PostgreSQL / migration / deploy | not-run | заблокированы/вне scope |
 
-## Риски и follow-up
+## Зависимости / интеграция
+- Фактические версии изменённых зависимостей: N/A, manifest и lockfile не менялись. Тест импортирует уже установленный транзитивный `undici` для MockAgent.
+- Версия и источник согласованного внешнего артефакта ядра: N/A. Mock/synthetic ответы не являются рассчитанными рейтингами.
+- Ограничения проверок единственной production БД: схема и данные production не читались и не изменялись.
 
-- Структура реального HTML и неанглийские/нестандартные варианты ещё
-  не проверены. Консервативный парсер может пропустить отличающуюся строку
-  или остановить run при benign access marker. Устойчивость ID UNKNOWN.
-- Для future >1 page требуется отдельно согласовать политику лимитов,
-  задержки, пагинацию и права. Долговременная дедупликация и
-  версионирование не входят в этот минимальный адаптер.
-- Новых зависимостей и инфраструктуры нет. Нужна независимая техническая
-  проверка после публикации.
-- Не менялись общие решения/roadmap, поскольку приёмка владельцем не
-  выполнена. D-005, D-012 остаются OPEN; D-017 соблюдён.
-- Действия владельца: подтвердить допустимость чтения метаданных и передать
-  опубликованные PR на независимый технический review. Не выполнять live
-  pilot или merge до отдельного решения.
+## Риски и follow-up
+- Guard ловит прямую передачу глобального Native Fetch. Обёртка, которая сама вызывает Native Fetch, технически может пройти identity-check; такая mock-зависимость запрещена и должна отклоняться review/тестами.
+- Структура реального HTML и устойчивость ID не проверены: live-запуск не выполнялся.
+- D-005, D-012 остаются OPEN; D-017 соблюдён.
+- Следующий шаг: независимый review по новым SHA. Не выполнять live pilot или merge до отдельного решения владельца.
 
 ## Передача
-
-Первоначально GitHub 403 был вызван отсутствием установки приложения
-в организации boutstats. Владелец подключил приложение; connector видит
-все три repo, issue/refs write и публикация docs подтверждены.
-[Issue #10](https://github.com/boutstats/boutstats_backend/issues/10),
-[docs PR #8](https://github.com/boutstats/boutstats_docs/pull/8),
-docs head `32ac78788ad70c5f64a85b819beb41f41687fe8a`.
-Backend переносится через GitHub Git Data API с родителем исходного remote main
-(без локальной baseline-истории), только ранее проверенные новые файлы и
-этот актуализированный отчёт. Backend PR, точный head SHA и результаты
-проверки дерева фиксируются в Issue #10 после публикации. Предыдущие
-локальные SHA не выдаются за remote. Merge/deploy не выполнялся.
+Ветка `task/bout-003.1-usaw-data-adapter`. [Issue #10](https://github.com/boutstats/boutstats_backend/issues/10), [backend PR #11](https://github.com/boutstats/boutstats_backend/pull/11), [docs PR #8](https://github.com/boutstats/boutstats_docs/pull/8). Актуальные head SHA указываются после push. Merge/deploy не выполнялся. Секреты и персональные данные не включены.

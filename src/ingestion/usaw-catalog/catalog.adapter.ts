@@ -29,6 +29,16 @@ export type UsawCatalogOptions = CatalogLimits &
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const ORIGIN = new URL(USAW_CATALOG_URL).origin;
+/** Captured at module load so synthetic mode can reject the process Native Fetch. */
+const GLOBAL_NATIVE_FETCH = globalThis.fetch;
+
+function isGlobalNativeFetch(fetchImpl: typeof fetch): boolean {
+  return (
+    fetchImpl === GLOBAL_NATIVE_FETCH ||
+    fetchImpl === globalThis.fetch ||
+    fetchImpl === fetch
+  );
+}
 
 function boundedInteger(
   value: number | undefined,
@@ -232,7 +242,14 @@ function parseCatalog(
 /**
  * Explicit, isolated one-page adapter. No module initialization, scheduler,
  * endpoint, pagination traversal, results/placements GET, or database.
- * Calling live mode requires source access to be confirmed outside this code.
+ *
+ * Synthetic mode requires an injected mock `fetchImpl`. Passing the global
+ * Native Fetch is rejected before I/O so a synthetic run cannot reach the live
+ * source or label real observations as `synthetic-test-data`. Test mocks must
+ * not delegate to global fetch.
+ *
+ * Live mode requires `sourceAccessConfirmed === true` and is rejected before
+ * I/O otherwise. That flag is a technical gate, not a source-access grant.
  */
 export async function fetchUsawCatalog(
   options: UsawCatalogOptions,
@@ -251,6 +268,11 @@ export async function fetchUsawCatalog(
   )) {
     throw new Error(
       'Explicit synthetic fetch or confirmed live access required',
+    );
+  }
+  if (synthetic && isGlobalNativeFetch(options.fetchImpl)) {
+    throw new Error(
+      'Synthetic mode rejects global Native Fetch; inject a mock fetch',
     );
   }
 

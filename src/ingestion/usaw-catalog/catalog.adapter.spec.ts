@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  MockAgent,
+  getGlobalDispatcher,
+  setGlobalDispatcher,
+} from 'undici';
+import {
   SYNTHETIC_USAW_CATALOG,
   syntheticCatalogPage,
   syntheticCatalogRow,
@@ -7,6 +12,7 @@ import {
 import {
   fetchUsawCatalog,
   normalizeUsawCatalogDate,
+  type UsawCatalogOptions,
 } from './catalog.adapter.js';
 import {
   USAW_CATALOG_URL,
@@ -370,4 +376,74 @@ describe('USA Wrestling catalog adapter — synthetic only', () => {
     expect(result.issues).toEqual([{ code: 'invalid-catalog' }]);
     expect(result.records).toEqual([]);
   });
+
+  it.each([
+    ['fetch', () => fetch],
+    ['globalThis.fetch', () => globalThis.fetch],
+  ] as const)(
+    'rejects direct global Native Fetch via %s before any request',
+    async (_label, getNativeFetch) => {
+      const nativeFetch = getNativeFetch();
+      const mockAgent = new MockAgent();
+      mockAgent.disableNetConnect();
+      const previousDispatcher = getGlobalDispatcher();
+      setGlobalDispatcher(mockAgent);
+      let intercepted = 0;
+      mockAgent
+        .get('https://www.usawmembership.com')
+        .intercept({ path: '/usaw_results', method: 'GET' })
+        .reply(() => {
+          intercepted += 1;
+          return {
+            statusCode: 200,
+            data: SYNTHETIC_USAW_CATALOG,
+            responseOptions: { headers: { 'content-type': 'text/html' } },
+          };
+        })
+        .persist();
+
+      try {
+        await expect(
+          fetchUsawCatalog({ mode: 'synthetic', fetchImpl: nativeFetch }),
+        ).rejects.toThrow(
+          'Synthetic mode rejects global Native Fetch; inject a mock fetch',
+        );
+        expect(intercepted).toBe(0);
+      } finally {
+        setGlobalDispatcher(previousDispatcher);
+        await mockAgent.close();
+      }
+    },
+  );
+
+  it('keeps an injected mock fetch usable in synthetic mode', async () => {
+    const fetchImpl: typeof fetch = async () =>
+      htmlResponse(SYNTHETIC_USAW_CATALOG);
+    const result = await fetchUsawCatalog({ mode: 'synthetic', fetchImpl });
+    expect(result.status).toBe('ok');
+    expect(result.dataKind).toBe('synthetic-test-data');
+    expect(result.records).toHaveLength(2);
+  });
+
+  it.each([
+    { mode: 'live' },
+    { mode: 'live', sourceAccessConfirmed: false },
+  ])(
+    'rejects live mode without sourceAccessConfirmed before I/O: %o',
+    async (liveOptions) => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValue(new Error('live fetch must not run'));
+      try {
+        await expect(
+          fetchUsawCatalog(liveOptions as unknown as UsawCatalogOptions),
+        ).rejects.toThrow(
+          'Explicit synthetic fetch or confirmed live access required',
+        );
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    },
+  );
 });
