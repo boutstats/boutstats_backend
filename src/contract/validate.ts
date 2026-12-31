@@ -1,11 +1,13 @@
-import { namesEqual } from './identity.js';
+import { resolveWinner } from './winner.js';
 import type {
   NormalizedCanonicalBout,
   PipelineRecord,
   QuarantineRecord,
   ValidatedCanonicalBout,
 } from './types.js';
-import { hasKnownWeightUnit } from './weight.js';
+import { hashNormalizedBout } from './hash.js';
+import { parseHttpUrl } from './text.js';
+import { hasKnownWeightUnit, isPositiveFiniteWeight } from './weight.js';
 
 function quarantine(
   reasons: string[],
@@ -35,11 +37,16 @@ export function validateNormalizedBout(
   else if (!bout.ageDivision) reasons.push('unknown_age_division');
   if (!bout.weightClass) reasons.push('missing_weight_class');
   else if (!hasKnownWeightUnit(bout.weightClass)) {
-    reasons.push(
-      bout.weightClass.unit === null && bout.weightClass.value !== null
-        ? 'unknown_weight_unit'
-        : 'unparsed_weight_class',
-    );
+    if (bout.weightClass.unit === null && bout.weightClass.value !== null) {
+      reasons.push('unknown_weight_unit');
+    } else if (
+      bout.weightClass.value !== null &&
+      !isPositiveFiniteWeight(bout.weightClass.value)
+    ) {
+      reasons.push('invalid_weight_value');
+    } else {
+      reasons.push('unparsed_weight_class');
+    }
   }
   if (!bout.athleteA) reasons.push('missing_athlete_a');
   if (!bout.athleteB) reasons.push('missing_athlete_b');
@@ -56,29 +63,46 @@ export function validateNormalizedBout(
   ) {
     reasons.push('same_athlete_on_both_sides');
   }
-  if (!bout.winnerName) reasons.push('missing_winner');
-  else if (
-    bout.athleteA &&
-    bout.athleteB &&
-    !namesEqual(bout.winnerName, bout.athleteA.displayName) &&
-    !namesEqual(bout.winnerName, bout.athleteB.displayName)
-  ) {
-    reasons.push('winner_not_participant');
-  }
+
+  const winner = resolveWinner(bout);
+  if (!winner.ok) reasons.push(winner.reason);
+
   if (!bout.methodRaw) reasons.push('missing_method');
   else if (!bout.method) reasons.push('unknown_method');
   if (bout.outcomeRaw && !bout.outcome) reasons.push('unknown_outcome');
-  if (!bout.sourceUrl) reasons.push('missing_source_url');
+  if (!bout.raw.sourceUrl) reasons.push('missing_source_url');
+  else if (!parseHttpUrl(bout.raw.sourceUrl.trim())) {
+    reasons.push('invalid_source_url');
+  }
   if (!bout.retrievedAt) reasons.push('missing_or_invalid_retrieved_at');
   if (!bout.importRunId) reasons.push('missing_import_run_id');
   if (bout.raw.resultAvailableAt && !bout.resultAvailableAt) {
     reasons.push('invalid_result_available_at');
   }
 
-  if (reasons.length > 0) {
+  if (reasons.length > 0 || !winner.ok) {
     return quarantine(reasons, bout);
   }
 
-  const validated = bout as ValidatedCanonicalBout;
+  const validated: ValidatedCanonicalBout = {
+    ...bout,
+    externalBoutId: bout.externalBoutId!,
+    identityKey: bout.identityKey!,
+    tournamentName: bout.tournamentName!,
+    eventDate: bout.eventDate!,
+    discipline: bout.discipline!,
+    ageDivision: bout.ageDivision!,
+    weightClass: bout.weightClass as ValidatedCanonicalBout['weightClass'],
+    athleteA: bout.athleteA as ValidatedCanonicalBout['athleteA'],
+    athleteB: bout.athleteB as ValidatedCanonicalBout['athleteB'],
+    winnerName: winner.winner.displayName,
+    winnerExternalId: winner.winner.externalId,
+    winnerIdentityKey: winner.winner.identityKey,
+    method: bout.method!,
+    sourceUrl: parseHttpUrl(bout.raw.sourceUrl!.trim())!,
+    retrievedAt: bout.retrievedAt!,
+    importRunId: bout.importRunId!,
+  };
+  validated.contentHash = hashNormalizedBout(validated);
   return { disposition: 'validated', bout: validated };
 }

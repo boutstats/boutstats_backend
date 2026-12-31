@@ -13,6 +13,7 @@ import {
 } from './identity.js';
 import {
   normalizeAliasKey,
+  parseHttpUrl,
   parseIsoDate,
   parseIsoDateTime,
   trimToNull,
@@ -24,6 +25,7 @@ import type {
 } from './types.js';
 import { CONTRACT_VERSION } from './version.js';
 import { parseWeightClass } from './weight.js';
+import { resolveWinner } from './winner.js';
 
 function normalizeAthlete(
   source: string | null,
@@ -96,6 +98,8 @@ export function normalizeRawBout(raw: RawCanonicalBout): NormalizedCanonicalBout
       raw.athleteBClub,
     ),
     winnerName: trimToNull(raw.winnerName),
+    winnerExternalId: trimToNull(raw.winnerExternalId),
+    winnerIdentityKey: null,
     outcomeRaw,
     outcome: outcomeRaw
       ? lookupAlias(PROPOSED_OUTCOME_ALIASES, normalizeAliasKey(outcomeRaw))
@@ -104,11 +108,22 @@ export function normalizeRawBout(raw: RawCanonicalBout): NormalizedCanonicalBout
     method: methodRaw
       ? lookupAlias(PROPOSED_METHOD_ALIASES, normalizeAliasKey(methodRaw))
       : null,
-    sourceUrl: trimToNull(raw.sourceUrl),
+    sourceUrl: parseHttpUrl(trimToNull(raw.sourceUrl)) ?? trimToNull(raw.sourceUrl),
     resultAvailableAt: parseIsoDateTime(trimToNull(raw.resultAvailableAt)),
     retrievedAt: parseIsoDateTime(trimToNull(raw.retrievedAt)),
     importRunId: trimToNull(raw.importRunId),
   };
+
+  const winner = resolveWinner({
+    ...withoutHash,
+    contentHash: '',
+    raw,
+  });
+  if (winner.ok) {
+    withoutHash.winnerName = winner.winner.displayName;
+    withoutHash.winnerExternalId = winner.winner.externalId;
+    withoutHash.winnerIdentityKey = winner.winner.identityKey;
+  }
 
   return {
     ...withoutHash,

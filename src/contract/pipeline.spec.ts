@@ -22,6 +22,7 @@ describe('canonical data contract', () => {
     );
     expect(processed.bout.resultAvailableAt).toBeNull();
     expect(processed.bout.raw.rawPayload.winnerName).toBe('Alex Rivera');
+    expect(processed.bout.winnerExternalId).toBe('SYN-ATH-001');
     expect(processed.bout.weightClass).toEqual({
       raw: '106 lb',
       value: 106,
@@ -185,12 +186,14 @@ describe('canonical data contract', () => {
   it('resumes a failed import run without duplicating already stored identities', () => {
     const store = new CanonicalInMemoryStore();
     store.startRun('run-weekly-1', SYNTHETIC_CONTRACT_SOURCE);
-    importRawBouts(store, [CANONICAL_FIXTURES.complete]);
+    importRawBouts(store, [
+      canonicalRaw({ importRunId: 'run-weekly-1' }),
+    ]);
     store.finishRun('run-weekly-1', 'failed');
 
     store.startRun('run-weekly-1', SYNTHETIC_CONTRACT_SOURCE);
     const resumed = importRawBouts(store, [
-      CANONICAL_FIXTURES.complete,
+      canonicalRaw({ importRunId: 'run-weekly-1' }),
       canonicalRaw({ externalBoutId: 'SYN-CAN-002', importRunId: 'run-weekly-1' }),
     ]);
     store.finishRun('run-weekly-1', 'completed');

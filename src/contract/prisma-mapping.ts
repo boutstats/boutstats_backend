@@ -69,10 +69,11 @@ export const PRISMA_FIELD_MAPPINGS: PrismaFieldMapping[] = [
     notes: 'Club.name is not unique. Club change is a new AthleteClub observation.',
   },
   {
-    canonicalField: 'winnerName',
-    prismaEntity: 'Match',
-    prismaField: 'winnerAthleteId',
-    notes: 'Winner is a result field, not part of match identity.',
+    canonicalField: 'winnerName / winnerExternalId',
+    prismaEntity: 'Match / ExternalAthleteIdentity',
+    prismaField: 'winnerAthleteId / sourceKey',
+    notes:
+      'Winner is a result field, not part of match identity. Prefer the participant external ID; a name is accepted only when it matches exactly one participant.',
   },
   {
     canonicalField: 'outcome',

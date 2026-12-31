@@ -8,7 +8,11 @@ export type SourceEvidence = 'SYNTHETIC_CONFIRMED' | 'UNKNOWN' | 'PROPOSED';
 
 export type RecordDisposition = 'validated' | 'quarantine';
 
-export type ImportRecordOutcome = 'inserted' | 'duplicate' | 'corrected';
+export type ImportRecordOutcome =
+  | 'inserted'
+  | 'duplicate'
+  | 'corrected'
+  | 'identity_conflict';
 
 export type ImportRunStatus = 'running' | 'completed' | 'failed';
 
@@ -31,6 +35,7 @@ export interface RawCanonicalBout {
   athleteBExternalId: string | null;
   athleteBClub: string | null;
   winnerName: string | null;
+  winnerExternalId: string | null;
   outcome: string | null;
   method: string | null;
   sourceUrl: string | null;
@@ -70,6 +75,8 @@ export interface NormalizedCanonicalBout {
   athleteA: NormalizedAthlete | null;
   athleteB: NormalizedAthlete | null;
   winnerName: string | null;
+  winnerExternalId: string | null;
+  winnerIdentityKey: string | null;
   outcomeRaw: string | null;
   outcome: string | null;
   methodRaw: string | null;
@@ -93,6 +100,8 @@ export interface ValidatedCanonicalBout extends NormalizedCanonicalBout {
   athleteA: NormalizedAthlete & { identityKey: string; externalId: string };
   athleteB: NormalizedAthlete & { identityKey: string; externalId: string };
   winnerName: string;
+  winnerExternalId: string;
+  winnerIdentityKey: string;
   method: string;
   sourceUrl: string;
   retrievedAt: string;

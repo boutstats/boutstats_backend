@@ -27,6 +27,7 @@ export function canonicalRaw(
     athleteBExternalId: 'SYN-ATH-002',
     athleteBClub: 'Eastfolk WC',
     winnerName: 'Alex Rivera',
+    winnerExternalId: 'SYN-ATH-001',
     outcome: 'win',
     method: 'Decision',
     sourceUrl: SOURCE_URL,
@@ -53,6 +54,7 @@ export function canonicalRaw(
     athleteBExternalId: merged.athleteBExternalId,
     athleteBClub: merged.athleteBClub,
     winnerName: merged.winnerName,
+    winnerExternalId: merged.winnerExternalId,
     outcome: merged.outcome,
     method: merged.method,
     sourceUrl: merged.sourceUrl,
@@ -69,6 +71,7 @@ export const CANONICAL_FIXTURES = {
   reimport: canonicalRaw({ importRunId: 'run-canonical-2' }),
   correctedWinner: canonicalRaw({
     winnerName: 'Jordan Hale',
+    winnerExternalId: 'SYN-ATH-002',
     importRunId: 'run-canonical-3',
   }),
   sameNameDifferentIds: [
@@ -80,6 +83,7 @@ export const CANONICAL_FIXTURES = {
       athleteBName: 'Drew Shaw',
       athleteBExternalId: 'SYN-ATH-102',
       winnerName: 'Taylor Kim',
+      winnerExternalId: 'SYN-ATH-101',
     }),
     canonicalRaw({
       externalBoutId: 'SYN-CAN-011',
@@ -89,6 +93,7 @@ export const CANONICAL_FIXTURES = {
       athleteBName: 'Avery Moss',
       athleteBExternalId: 'SYN-ATH-202',
       winnerName: 'Avery Moss',
+      winnerExternalId: 'SYN-ATH-202',
     }),
   ],
   sameNameWithoutIds: canonicalRaw({
@@ -98,6 +103,7 @@ export const CANONICAL_FIXTURES = {
     athleteBName: 'Casey Nguyen',
     athleteBExternalId: 'SYN-ATH-004',
     winnerName: 'Taylor Kim',
+    winnerExternalId: null,
   }),
   clubChangeSameAthlete: canonicalRaw({
     externalBoutId: 'SYN-CAN-020',
@@ -105,9 +111,12 @@ export const CANONICAL_FIXTURES = {
   }),
   missingBoutId: canonicalRaw({ externalBoutId: null }),
   missingDate: canonicalRaw({ eventDate: null }),
-  missingWinner: canonicalRaw({ winnerName: null }),
+  missingWinner: canonicalRaw({ winnerName: null, winnerExternalId: null }),
   missingCategory: canonicalRaw({ ageDivision: null, weightClass: null }),
-  winnerNotParticipant: canonicalRaw({ winnerName: 'Morgan Ellis' }),
+  winnerNotParticipant: canonicalRaw({
+    winnerName: 'Morgan Ellis',
+    winnerExternalId: null,
+  }),
   unknownDiscipline: canonicalRaw({ discipline: 'Beach Wrestling' }),
   unknownMethod: canonicalRaw({ method: 'Wizardry' }),
   weightPounds: canonicalRaw({

@@ -3,24 +3,30 @@
  * These aliases are not confirmed USA Wrestling source values (D-001, D-006 OPEN).
  */
 
-export const PROPOSED_DISCIPLINE_ALIASES: Readonly<Record<string, string>> = {
+function aliasDictionary(
+  entries: Record<string, string>,
+): Readonly<Record<string, string>> {
+  return Object.freeze(Object.assign(Object.create(null), entries));
+}
+
+export const PROPOSED_DISCIPLINE_ALIASES = aliasDictionary({
   folkstyle: 'folkstyle',
   freestyle: 'freestyle',
   'greco-roman': 'greco-roman',
   'greco roman': 'greco-roman',
   greco: 'greco-roman',
-};
+});
 
-export const PROPOSED_AGE_DIVISION_ALIASES: Readonly<Record<string, string>> = {
+export const PROPOSED_AGE_DIVISION_ALIASES = aliasDictionary({
   u12: 'u12',
   '12u': 'u12',
   u14: 'u14',
   '14u': 'u14',
   u16: 'u16',
   '16u': 'u16',
-};
+});
 
-export const PROPOSED_METHOD_ALIASES: Readonly<Record<string, string>> = {
+export const PROPOSED_METHOD_ALIASES = aliasDictionary({
   decision: 'decision',
   dec: 'decision',
   fall: 'fall',
@@ -38,21 +44,23 @@ export const PROPOSED_METHOD_ALIASES: Readonly<Record<string, string>> = {
   inj: 'injury-default',
   dq: 'dq',
   disqualification: 'dq',
-};
+});
 
-export const PROPOSED_OUTCOME_ALIASES: Readonly<Record<string, string>> = {
+export const PROPOSED_OUTCOME_ALIASES = aliasDictionary({
   win: 'win',
   loss: 'loss',
   forfeit: 'forfeit',
   bye: 'bye',
   'no contest': 'no-contest',
   'no-contest': 'no-contest',
-};
+});
 
 export function lookupAlias(
   dictionary: Readonly<Record<string, string>>,
   raw: string | null,
 ): string | null {
   if (!raw) return null;
-  return dictionary[raw] ?? null;
+  if (!Object.hasOwn(dictionary, raw)) return null;
+  const value = dictionary[raw];
+  return typeof value === 'string' ? value : null;
 }

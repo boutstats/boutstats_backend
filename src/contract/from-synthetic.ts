@@ -10,6 +10,7 @@ export interface SyntheticCanonicalContext {
   tournamentExternalId?: string | null;
   outcome?: string | null;
   resultAvailableAt?: string | null;
+  winnerExternalId?: string | null;
 }
 
 function payloadFromRaw(raw: RawBoutFields): Record<string, string | null> {
@@ -52,6 +53,7 @@ export function rawCanonicalFromSyntheticFields(
     athleteBExternalId: raw.athleteBSourceId,
     athleteBClub: raw.clubB,
     winnerName: raw.winner,
+    winnerExternalId: context.winnerExternalId ?? null,
     outcome: context.outcome ?? null,
     method: raw.method,
     sourceUrl,

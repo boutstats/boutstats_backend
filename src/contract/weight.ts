@@ -31,8 +31,14 @@ export function parseWeightClass(
   return { raw, value: null, unit: null };
 }
 
+export function isPositiveFiniteWeight(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value > 0;
+}
+
 export function hasKnownWeightUnit(
   weight: NormalizedWeightClass | null,
 ): weight is NormalizedWeightClass & { value: number; unit: WeightUnit } {
-  return Boolean(weight && weight.value !== null && weight.unit);
+  return Boolean(
+    weight && isPositiveFiniteWeight(weight.value) && weight.unit,
+  );
 }

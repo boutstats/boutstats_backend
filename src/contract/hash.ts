@@ -14,13 +14,15 @@ export function hashNormalizedBout(
         eventDate: bout.eventDate,
         discipline: bout.discipline,
         ageDivision: bout.ageDivision,
-        weightClass: bout.weightClass,
-        athleteA: bout.athleteA,
-        athleteB: bout.athleteB,
-        winnerName: bout.winnerName,
+        weightClass: bout.weightClass
+          ? { value: bout.weightClass.value, unit: bout.weightClass.unit }
+          : null,
+        athleteAIdentityKey: bout.athleteA?.identityKey ?? null,
+        athleteBIdentityKey: bout.athleteB?.identityKey ?? null,
+        winnerIdentityKey: bout.winnerIdentityKey,
+        winnerExternalId: bout.winnerExternalId,
         outcome: bout.outcome,
         method: bout.method,
-        sourceUrl: bout.sourceUrl,
         resultAvailableAt: bout.resultAvailableAt,
       }),
     )

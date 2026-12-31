@@ -1,3 +1,4 @@
+import { participantIdentitySignature } from './winner.js';
 import type {
   AthleteObservation,
   CanonicalImportSummary,
@@ -56,9 +57,24 @@ export class CanonicalInMemoryStore {
     bout: ValidatedCanonicalBout,
     now = new Date().toISOString(),
   ): ImportRecordOutcome {
-    this.observeAthletes(bout);
+    const run = this.requireActiveRun(bout.importRunId, bout.source);
     const existing = this.records.get(bout.identityKey);
-    const run = this.runs.get(bout.importRunId);
+
+    if (
+      existing &&
+      participantIdentitySignature(
+        existing.athleteA.identityKey,
+        existing.athleteB.identityKey,
+      ) !==
+        participantIdentitySignature(
+          bout.athleteA.identityKey,
+          bout.athleteB.identityKey,
+        )
+    ) {
+      return 'identity_conflict';
+    }
+
+    this.observeAthletes(bout);
 
     if (!existing) {
       this.records.set(bout.identityKey, {
@@ -69,14 +85,14 @@ export class CanonicalInMemoryStore {
         firstImportRunId: bout.importRunId,
         lastImportRunId: bout.importRunId,
       });
-      if (run) run.inserted += 1;
+      run.inserted += 1;
       return 'inserted';
     }
 
     if (existing.contentHash === bout.contentHash) {
       existing.lastSeenAt = now;
       existing.lastImportRunId = bout.importRunId;
-      if (run) run.duplicates += 1;
+      run.duplicates += 1;
       return 'duplicate';
     }
 
@@ -102,13 +118,17 @@ export class CanonicalInMemoryStore {
       firstImportRunId: existing.firstImportRunId,
       lastImportRunId: bout.importRunId,
     });
-    if (run) run.corrections += 1;
+    run.corrections += 1;
     return 'corrected';
   }
 
-  recordQuarantine(importRunId: string): void {
-    const run = this.runs.get(importRunId);
-    if (run) run.quarantined += 1;
+  recordQuarantine(importRunId: string, source: string): void {
+    const run = this.requireActiveRun(importRunId, source);
+    run.quarantined += 1;
+  }
+
+  get(identityKey: string): StoredCanonicalBout | undefined {
+    return this.records.get(identityKey);
   }
 
   list(): StoredCanonicalBout[] {
@@ -153,6 +173,16 @@ export class CanonicalInMemoryStore {
     };
   }
 
+  summarizeRun(id: string): CanonicalImportSummary {
+    const run = this.requireRun(id);
+    return {
+      inserted: run.inserted,
+      duplicates: run.duplicates,
+      corrections: run.corrections,
+      quarantined: run.quarantined,
+    };
+  }
+
   private observeAthletes(bout: ValidatedCanonicalBout): void {
     for (const athlete of [bout.athleteA, bout.athleteB]) {
       const current = this.athletes.get(athlete.identityKey) ?? {
@@ -171,6 +201,22 @@ export class CanonicalInMemoryStore {
     const run = this.runs.get(id);
     if (!run) {
       throw new Error(`Unknown import run ${id}`);
+    }
+    return run;
+  }
+
+  private requireActiveRun(id: string, source: string): ImportRunRecord {
+    const run = this.runs.get(id);
+    if (!run) {
+      throw new Error(`Import run ${id} does not exist`);
+    }
+    if (run.status !== 'running') {
+      throw new Error(`Import run ${id} is not active`);
+    }
+    if (run.source !== source) {
+      throw new Error(
+        `Import run ${id} source ${run.source} does not match record source ${source}`,
+      );
     }
     return run;
   }
