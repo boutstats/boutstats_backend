@@ -4,7 +4,12 @@ import { SyntheticCatalogService } from './synthetic-catalog.service.js';
 
 @Module({
   controllers: [SyntheticCatalogController],
-  providers: [SyntheticCatalogService],
+  providers: [
+    {
+      provide: SyntheticCatalogService,
+      useFactory: () => new SyntheticCatalogService(),
+    },
+  ],
   exports: [SyntheticCatalogService],
 })
 export class SyntheticCatalogModule {}

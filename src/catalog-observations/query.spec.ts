@@ -38,4 +38,31 @@ describe('parseCatalogObservationQuery', () => {
       BadRequestException,
     );
   });
+
+  it('rejects unsafe integers, overflow, and unsafe page offsets', () => {
+    expect(() =>
+      parseCatalogObservationQuery({ page: '9007199254740993' }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseCatalogObservationQuery({ page: `1${'0'.repeat(400)}` }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseCatalogObservationQuery({
+        page: String(Number.MAX_SAFE_INTEGER),
+        pageSize: '10',
+      }),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      parseCatalogObservationQuery({ pageSize: '9007199254740993' }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('accepts a safe page that may be beyond the current result set', () => {
+    expect(parseCatalogObservationQuery({ page: '99', pageSize: '10' })).toEqual(
+      expect.objectContaining({
+        page: 99,
+        pageSize: 10,
+      }),
+    );
+  });
 });

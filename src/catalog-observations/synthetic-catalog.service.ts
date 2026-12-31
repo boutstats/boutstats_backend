@@ -35,6 +35,11 @@ export interface SyntheticCatalogResponse {
 }
 
 function toItem(record: CatalogObservationRecord): SyntheticCatalogItem {
+  if (record.dataKind !== 'synthetic-test-data') {
+    throw new Error(
+      'Synthetic catalog service cannot expose source observations',
+    );
+  }
   return {
     dataKind: 'synthetic-test-data',
     source: record.source,
@@ -50,10 +55,16 @@ function toItem(record: CatalogObservationRecord): SyntheticCatalogItem {
 
 @Injectable()
 export class SyntheticCatalogService implements OnModuleInit {
-  private readonly repository: CatalogObservationRepository =
-    new InMemoryCatalogObservationRepository();
-  private readonly importer = new CatalogImportService(this.repository);
+  private readonly repository: CatalogObservationRepository;
+  private readonly importer: CatalogImportService;
   private loaded = false;
+
+  constructor(
+    repository: CatalogObservationRepository = new InMemoryCatalogObservationRepository(),
+  ) {
+    this.repository = repository;
+    this.importer = new CatalogImportService(this.repository);
+  }
 
   async onModuleInit(): Promise<void> {
     if (!isSyntheticCatalogApiEnabled()) return;
@@ -64,17 +75,23 @@ export class SyntheticCatalogService implements OnModuleInit {
     query: CatalogObservationQuery,
   ): Promise<SyntheticCatalogResponse> {
     await this.ensureLoaded();
+    const syntheticQuery: CatalogObservationQuery = {
+      ...query,
+      dataKind: 'synthetic-test-data',
+    };
     const page: CatalogObservationPage = {
-      ...this.repository.query(query),
-      page: query.page,
-      pageSize: query.pageSize,
-      sort: query.sort,
-      order: query.order,
+      ...this.repository.query(syntheticQuery),
+      page: syntheticQuery.page,
+      pageSize: syntheticQuery.pageSize,
+      sort: syntheticQuery.sort,
+      order: syntheticQuery.order,
     };
     return {
       dataKind: 'synthetic-test-data',
       label: SYNTHETIC_CATALOG_LABEL,
-      items: page.items.map(toItem),
+      items: page.items
+        .filter((record) => record.dataKind === 'synthetic-test-data')
+        .map(toItem),
       page: page.page,
       pageSize: page.pageSize,
       total: page.total,

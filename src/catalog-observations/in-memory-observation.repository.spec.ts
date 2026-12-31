@@ -196,4 +196,70 @@ describe('InMemoryCatalogObservationRepository', () => {
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.tournamentName).toBe('Synthetic Ridge Duals');
   });
+
+  it('does not expose staged observations until the import run completes', () => {
+    const run = startSyntheticRun();
+    repository.observe(observation(), run.importRunId);
+
+    expect(repository.listCurrent('synthetic-test-data')).toEqual([]);
+    expect(repository.size('synthetic-test-data')).toBe(0);
+
+    repository.finishImportRun(run.importRunId, 'completed');
+    expect(repository.size('synthetic-test-data')).toBe(1);
+  });
+
+  it('rolls back inserts, timestamp updates, and conflicts when an import fails', () => {
+    const first = startSyntheticRun();
+    repository.observe(
+      observation(),
+      first.importRunId,
+      '2026-01-11T10:00:00.000Z',
+    );
+    repository.finishImportRun(first.importRunId, 'completed');
+
+    const failed = startSyntheticRun();
+    expect(
+      repository.observe(
+        observation({
+          tournamentExternalId: '910000099',
+          tournamentName: 'Synthetic Partial Insert',
+          resultsUrl: `${USAW_CATALOG_URL}/910000099/results`,
+          placementsUrl: `${USAW_CATALOG_URL}/910000099/placements`,
+        }),
+        failed.importRunId,
+        '2026-01-12T10:00:00.000Z',
+      ),
+    ).toBe('inserted');
+    expect(
+      repository.observe(
+        observation({ retrievedAt: '2026-01-12T10:00:00.000Z' }),
+        failed.importRunId,
+        '2026-01-12T10:00:00.000Z',
+      ),
+    ).toBe('duplicate');
+    expect(
+      repository.observe(
+        observation({
+          tournamentName: 'Synthetic Harbor Open Revised',
+          retrievedAt: '2026-01-12T10:00:00.000Z',
+        }),
+        failed.importRunId,
+        '2026-01-12T10:00:00.000Z',
+      ),
+    ).toBe('metadata-changed');
+    repository.finishImportRun(failed.importRunId, 'failed');
+
+    const stored = repository.listCurrent('synthetic-test-data');
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.tournamentExternalId).toBe('910000001');
+    expect(stored[0]?.lastSeenAt).toBe('2026-01-11T10:00:00.000Z');
+    expect(repository.listConflicts('synthetic-test-data')).toHaveLength(0);
+    expect(repository.listImportRuns().at(-1)).toMatchObject({
+      importRunId: failed.importRunId,
+      status: 'failed',
+      inserted: 0,
+      duplicates: 0,
+      metadataChanged: 0,
+    });
+  });
 });

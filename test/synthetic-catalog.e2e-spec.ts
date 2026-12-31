@@ -124,6 +124,26 @@ describe('Synthetic tournament catalog (e2e)', () => {
       .get('/api/synthetic/tournaments')
       .query({ sort: 'rating' })
       .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/synthetic/tournaments')
+      .query({ page: '9007199254740993' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/synthetic/tournaments')
+      .query({ page: `1${'0'.repeat(400)}` })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/synthetic/tournaments')
+      .query({ page: String(Number.MAX_SAFE_INTEGER), pageSize: '10' })
+      .expect(400);
+
+    const beyond = await request(app.getHttpServer())
+      .get('/api/synthetic/tournaments')
+      .query({ page: '99', pageSize: '10' })
+      .expect(200);
+    expect(beyond.body.items).toEqual([]);
+    expect(beyond.body.total).toBe(8);
+    expect(beyond.body.page).toBe(99);
   });
 
   it('does not change the existing synthetic demo endpoints', async () => {

@@ -2,6 +2,7 @@ import type { CatalogDataKind } from '../ingestion/usaw-catalog/catalog.dto.js';
 import type { UsawTournamentCatalogDto } from '../ingestion/usaw-catalog/catalog.dto.js';
 import type { CatalogObservationRepository } from './observation.repository.js';
 import type {
+  CatalogAdapterDiagnostics,
   CatalogImportRun,
   CatalogObservationConflict,
   CatalogObservationQuery,
@@ -50,6 +51,23 @@ function cloneConflict(
   };
 }
 
+function cloneAdapter(
+  adapter: CatalogAdapterDiagnostics | null,
+): CatalogAdapterDiagnostics | null {
+  if (!adapter) return null;
+  return {
+    ...adapter,
+    issues: adapter.issues.map((issue) => ({ ...issue })),
+  };
+}
+
+function cloneRun(run: CatalogImportRun): CatalogImportRun {
+  return {
+    ...run,
+    adapter: cloneAdapter(run.adapter),
+  };
+}
+
 function matchesQuery(
   record: CatalogObservationRecord,
   query: CatalogObservationQuery,
@@ -78,15 +96,23 @@ function compareRecords(
   return first.tournamentExternalId.localeCompare(second.tournamentExternalId);
 }
 
+interface PendingImport {
+  inserts: Map<string, CatalogObservationRecord>;
+  lastSeenUpdates: Map<string, string>;
+  conflicts: CatalogObservationConflict[];
+}
+
 /**
  * In-memory observation repository for tests and the isolated synthetic API.
  * Re-import of identical metadata is a duplicate. Changed metadata keeps the
  * previous observation and records a conflict. Names are never used to merge.
+ * Mutations of the current set stay staged until the import run completes.
  */
 export class InMemoryCatalogObservationRepository implements CatalogObservationRepository {
   private readonly current = new Map<string, CatalogObservationRecord>();
   private readonly conflicts: CatalogObservationConflict[] = [];
   private readonly importRuns = new Map<string, CatalogImportRun>();
+  private readonly pendingByRun = new Map<string, PendingImport>();
   private observationSeq = 0;
   private conflictSeq = 0;
   private importSeq = 0;
@@ -95,6 +121,7 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
     source: UsawTournamentCatalogDto['source'];
     dataKind: CatalogDataKind;
     startedAt?: string;
+    adapter?: CatalogAdapterDiagnostics | null;
   }): CatalogImportRun {
     this.importSeq += 1;
     const run: CatalogImportRun = {
@@ -107,9 +134,15 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
       inserted: 0,
       duplicates: 0,
       metadataChanged: 0,
+      adapter: cloneAdapter(input.adapter ?? null),
     };
     this.importRuns.set(run.importRunId, run);
-    return { ...run };
+    this.pendingByRun.set(run.importRunId, {
+      inserts: new Map(),
+      lastSeenUpdates: new Map(),
+      conflicts: [],
+    });
+    return cloneRun(run);
   }
 
   finishImportRun(
@@ -118,9 +151,19 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
     finishedAt = new Date().toISOString(),
   ): CatalogImportRun {
     const run = this.requireRun(importRunId);
+    const pending = this.pendingByRun.get(importRunId);
+    if (status === 'completed' && pending) {
+      this.commitPending(pending);
+    }
+    if (status === 'failed') {
+      run.inserted = 0;
+      run.duplicates = 0;
+      run.metadataChanged = 0;
+    }
+    this.pendingByRun.delete(importRunId);
     run.status = status;
     run.finishedAt = finishedAt;
-    return { ...run };
+    return cloneRun(run);
   }
 
   observe(
@@ -132,12 +175,13 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
     if (run.dataKind !== record.dataKind || run.source !== record.source) {
       throw new Error('Observation dataKind/source must match the import run');
     }
+    const pending = this.requirePending(importRunId);
 
     const key = candidateKey(record);
-    const previous = this.current.get(key);
+    const previous = pending.inserts.get(key) ?? this.current.get(key);
     if (!previous) {
       this.observationSeq += 1;
-      this.current.set(key, {
+      pending.inserts.set(key, {
         ...record,
         observationId: `obs-${this.observationSeq}`,
         firstSeenAt: seenAt,
@@ -149,13 +193,17 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
     }
 
     if (sameMetadata(previous, record)) {
-      previous.lastSeenAt = seenAt;
+      if (pending.inserts.has(key)) {
+        previous.lastSeenAt = seenAt;
+      } else {
+        pending.lastSeenUpdates.set(key, seenAt);
+      }
       run.duplicates += 1;
       return 'duplicate';
     }
 
     this.conflictSeq += 1;
-    this.conflicts.push({
+    pending.conflicts.push({
       conflictId: `conflict-${this.conflictSeq}`,
       dataKind: record.dataKind,
       source: record.source,
@@ -197,12 +245,23 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
   }
 
   listImportRuns(): CatalogImportRun[] {
-    return Array.from(this.importRuns.values(), (run) => ({ ...run }));
+    return Array.from(this.importRuns.values(), cloneRun);
   }
 
   size(dataKind?: CatalogDataKind): number {
     if (!dataKind) return this.current.size;
     return this.listCurrent(dataKind).length;
+  }
+
+  private commitPending(pending: PendingImport): void {
+    for (const [key, record] of pending.inserts) {
+      this.current.set(key, record);
+    }
+    for (const [key, lastSeenAt] of pending.lastSeenUpdates) {
+      const current = this.current.get(key);
+      if (current) current.lastSeenAt = lastSeenAt;
+    }
+    this.conflicts.push(...pending.conflicts);
   }
 
   private requireRun(importRunId: string): CatalogImportRun {
@@ -214,5 +273,13 @@ export class InMemoryCatalogObservationRepository implements CatalogObservationR
       throw new Error(`Catalog import run is not active: ${importRunId}`);
     }
     return run;
+  }
+
+  private requirePending(importRunId: string): PendingImport {
+    const pending = this.pendingByRun.get(importRunId);
+    if (!pending) {
+      throw new Error(`Catalog import run has no pending state: ${importRunId}`);
+    }
+    return pending;
   }
 }

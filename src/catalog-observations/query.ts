@@ -40,12 +40,26 @@ function parsePositiveInt(
     );
   }
   const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new BadRequestException(
+      `Query parameter ${name} must be a safe positive integer`,
+    );
+  }
   if (maximum !== undefined && parsed > maximum) {
     throw new BadRequestException(
       `Query parameter ${name} must be between 1 and ${maximum}`,
     );
   }
   return parsed;
+}
+
+function assertSafePageOffset(page: number, pageSize: number): void {
+  const offset = (page - 1) * pageSize;
+  if (!Number.isSafeInteger(offset) || offset < 0) {
+    throw new BadRequestException(
+      'Query parameters page and pageSize produce an unsafe offset',
+    );
+  }
 }
 
 export function parseCatalogObservationQuery(
@@ -90,6 +104,19 @@ export function parseCatalogObservationQuery(
     throw new BadRequestException('Query parameter order must be asc or desc');
   }
 
+  const page = parsePositiveInt(
+    readSingle(raw.page, 'page'),
+    CATALOG_DEFAULT_PAGE,
+    'page',
+  );
+  const pageSize = parsePositiveInt(
+    readSingle(raw.pageSize, 'pageSize'),
+    CATALOG_DEFAULT_PAGE_SIZE,
+    'pageSize',
+    CATALOG_MAX_PAGE_SIZE,
+  );
+  assertSafePageOffset(page, pageSize);
+
   return {
     dataKind: 'synthetic-test-data',
     q: qRaw ? qRaw : undefined,
@@ -97,16 +124,7 @@ export function parseCatalogObservationQuery(
     dateTo: dateTo ? dateTo : undefined,
     sort: sortRaw as CatalogSortField,
     order: orderRaw as CatalogSortOrder,
-    page: parsePositiveInt(
-      readSingle(raw.page, 'page'),
-      CATALOG_DEFAULT_PAGE,
-      'page',
-    ),
-    pageSize: parsePositiveInt(
-      readSingle(raw.pageSize, 'pageSize'),
-      CATALOG_DEFAULT_PAGE_SIZE,
-      'pageSize',
-      CATALOG_MAX_PAGE_SIZE,
-    ),
+    page,
+    pageSize,
   };
 }

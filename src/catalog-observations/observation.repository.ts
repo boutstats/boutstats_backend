@@ -1,6 +1,7 @@
 import type { CatalogDataKind } from '../ingestion/usaw-catalog/catalog.dto.js';
 import type { UsawTournamentCatalogDto } from '../ingestion/usaw-catalog/catalog.dto.js';
 import type {
+  CatalogAdapterDiagnostics,
   CatalogImportRun,
   CatalogObservationConflict,
   CatalogObservationQuery,
@@ -18,6 +19,7 @@ export interface CatalogObservationRepository {
     source: UsawTournamentCatalogDto['source'];
     dataKind: CatalogDataKind;
     startedAt?: string;
+    adapter?: CatalogAdapterDiagnostics | null;
   }): CatalogImportRun;
 
   finishImportRun(
