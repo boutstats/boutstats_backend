@@ -4,6 +4,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { DatabaseModule } from './database/database.module.js';
 import { shouldIsolateDatabase } from './load-env.js';
+import { RatingEngineModule } from './rating-engine/rating-engine.module.js';
 import { SyntheticModule } from './synthetic/synthetic.module.js';
 
 @Module({
@@ -15,6 +16,7 @@ import { SyntheticModule } from './synthetic/synthetic.module.js';
     }),
     DatabaseModule,
     SyntheticModule,
+    RatingEngineModule,
   ],
   controllers: [AppController],
   providers: [AppService],
