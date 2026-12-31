@@ -6,7 +6,7 @@ export const RATING_ENGINE_PRISMA_MAPPINGS: PrismaRatingFieldMapping[] = [
     prismaEntity: 'RatingRun',
     prismaField: 'id',
     notes:
-      'Prisma creates a UUID. An external engine runId may need a separate column.',
+      'PROPOSED mapping: Prisma creates an internal UUID for RatingRun.id. RatingEngineOutput.runId identifies one engine execution and is not snapshotId. Until agreed, store the external runId separately from the internal UUID.',
   },
   {
     contractField: 'snapshotId',

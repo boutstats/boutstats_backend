@@ -1,3 +1,4 @@
+import { buildRatingEngineOutputValidationContext } from './output-context.js';
 import type {
   CandidateRatingRun,
   PublishedRatingPointer,
@@ -57,8 +58,8 @@ export async function runRatingEngineContract(params: {
   adapter: RatingEngineAdapter;
   timeoutMs: number;
   hold: InMemoryPublicationHold;
+  expectedAthleteIds?: readonly string[] | null;
 }): Promise<CandidateRatingRun> {
-  const previousPublished = params.hold.getPublished();
   const validatedInput = validateRatingEngineInput(params.input);
 
   if (!validatedInput.ok) {
@@ -95,15 +96,15 @@ export async function runRatingEngineContract(params: {
       reasons: [timedOut ? 'engine_timeout' : 'engine_failure'],
     };
     params.hold.rememberCandidate(failed);
-    if (previousPublished) {
-      params.hold.seedPublished(previousPublished);
-    }
     return failed;
   }
 
   const validatedOutput = validateRatingEngineOutput(
     rawOutput,
-    validatedInput.value.snapshotId,
+    buildRatingEngineOutputValidationContext(
+      validatedInput.value,
+      params.expectedAthleteIds ?? null,
+    ),
   );
   if (!validatedOutput.ok || validatedOutput.value.status !== 'succeeded') {
     const failed: CandidateRatingRun = {
@@ -119,9 +120,6 @@ export async function runRatingEngineContract(params: {
         : validatedOutput.reasons,
     };
     params.hold.rememberCandidate(failed);
-    if (previousPublished) {
-      params.hold.seedPublished(previousPublished);
-    }
     return failed;
   }
 

@@ -1,4 +1,8 @@
-import type { RatingEngineInput, RatingEngineOutput } from './types.js';
+import type {
+  RatingEngineInput,
+  RatingEngineOutput,
+  RatingEngineOutputValidationContext,
+} from './types.js';
 import { validateRatingEngineInput } from './validate-input.js';
 import { validateRatingEngineOutput } from './validate-output.js';
 
@@ -14,9 +18,9 @@ export function serializeRatingEngineInput(value: unknown): string {
 
 export function serializeRatingEngineOutput(
   value: unknown,
-  expectedSnapshotId: string,
+  context: RatingEngineOutputValidationContext,
 ): string {
-  const validated = validateRatingEngineOutput(value, expectedSnapshotId);
+  const validated = validateRatingEngineOutput(value, context);
   if (!validated.ok) {
     throw new Error(
       `Cannot serialize invalid rating engine output: ${validated.reasons.join(',')}`,
@@ -39,11 +43,11 @@ export function parseSerializedRatingEngineInput(
 
 export function parseSerializedRatingEngineOutput(
   payload: string,
-  expectedSnapshotId: string,
+  context: RatingEngineOutputValidationContext,
 ): RatingEngineOutput {
   const validated = validateRatingEngineOutput(
     JSON.parse(payload) as unknown,
-    expectedSnapshotId,
+    context,
   );
   if (!validated.ok) {
     throw new Error(

@@ -73,6 +73,13 @@ export interface RatingEngineOutput {
   errors: RatingEngineError[];
 }
 
+export interface RatingEngineOutputValidationContext {
+  snapshotId: string;
+  cutoffAt: string;
+  inputAthleteIds: readonly string[];
+  expectedAthleteIds: readonly string[] | null;
+}
+
 export interface RatingEngineCallOptions {
   timeoutMs: number;
 }

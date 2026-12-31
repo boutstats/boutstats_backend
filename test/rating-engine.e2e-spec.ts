@@ -31,6 +31,8 @@ describe('Rating engine contract (e2e)', () => {
     expect(result.accepted).toBe(true);
     expect(result.output?.diagnostics.notice).toBe(SYNTHETIC_MOCK_NOTICE);
     expect(result.output?.athletes[0]?.rating).toBe('1111.11');
+    expect(result.output?.athletes).toHaveLength(3);
+    expect(result.runId).not.toBe(result.snapshotId);
     expect(service.getPrismaMappings().length).toBeGreaterThan(0);
   });
 });

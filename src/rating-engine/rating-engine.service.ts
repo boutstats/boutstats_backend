@@ -3,7 +3,10 @@ import { InMemoryPublicationHold, runRatingEngineContract } from './lifecycle.js
 import { MockRatingEngineAdapter } from './mock-adapter.js';
 import { RATING_ENGINE_PRISMA_MAPPINGS } from './prisma-mapping.js';
 import { serializeRatingEngineInput } from './serialize.js';
-import { SYNTHETIC_RATING_ENGINE_INPUT } from './synthetic-fixtures.js';
+import {
+  SYNTHETIC_EXPECTED_ATHLETE_IDS,
+  SYNTHETIC_RATING_ENGINE_INPUT,
+} from './synthetic-fixtures.js';
 import type { CandidateRatingRun } from './types.js';
 
 @Injectable()
@@ -25,6 +28,7 @@ export class RatingEngineService {
       adapter: this.adapter,
       timeoutMs,
       hold: this.hold,
+      expectedAthleteIds: SYNTHETIC_EXPECTED_ATHLETE_IDS,
     });
   }
 }

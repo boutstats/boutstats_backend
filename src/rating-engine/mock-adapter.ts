@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   RatingEngineAdapter,
   RatingEngineCallOptions,
@@ -16,6 +17,10 @@ export type MockRatingEngineMode =
   | 'snapshot_mismatch'
   | 'throw';
 
+function createSyntheticRunId(): string {
+  return `SYN-RUN-${randomUUID()}`;
+}
+
 export class MockRatingEngineAdapter implements RatingEngineAdapter {
   readonly kind = 'mock' as const;
 
@@ -30,6 +35,7 @@ export class MockRatingEngineAdapter implements RatingEngineAdapter {
         setTimeout(() => {
           resolve({
             ...SYNTHETIC_MOCK_OUTPUT,
+            runId: createSyntheticRunId(),
             snapshotId: input.snapshotId,
           });
         }, options.timeoutMs + 25);
@@ -43,13 +49,14 @@ export class MockRatingEngineAdapter implements RatingEngineAdapter {
     if (this.mode === 'failure') {
       return Promise.resolve({
         ...SYNTHETIC_FAILED_MOCK_OUTPUT,
+        runId: createSyntheticRunId(),
         snapshotId: input.snapshotId,
       });
     }
 
     if (this.mode === 'incomplete') {
       return Promise.resolve({
-        runId: 'SYN-RUN-INCOMPLETE',
+        runId: createSyntheticRunId(),
         snapshotId: input.snapshotId,
         contractVersion: input.contractVersion,
         algorithmVersion: 'synthetic-mock-0',
@@ -62,12 +69,14 @@ export class MockRatingEngineAdapter implements RatingEngineAdapter {
     if (this.mode === 'snapshot_mismatch') {
       return Promise.resolve({
         ...SYNTHETIC_MOCK_OUTPUT,
+        runId: createSyntheticRunId(),
         snapshotId: 'SYN-SNAP-OTHER',
       });
     }
 
     return Promise.resolve({
       ...SYNTHETIC_MOCK_OUTPUT,
+      runId: createSyntheticRunId(),
       snapshotId: input.snapshotId,
     });
   }

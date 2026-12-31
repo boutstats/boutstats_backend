@@ -1,9 +1,10 @@
-import { parseIsoDate } from '../contract/text.js';
+import { parseIsoDate, parseIsoDateTime } from '../contract/text.js';
 import type {
   RatingEngineAthleteResult,
   RatingEngineError,
   RatingEngineHistoryPoint,
   RatingEngineOutput,
+  RatingEngineOutputValidationContext,
   RatingEngineRunStatus,
   ValidationResult,
 } from './types.js';
@@ -28,6 +29,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isDecimalString(value: unknown): value is string {
   return typeof value === 'string' && DECIMAL_STRING.test(value);
+}
+
+function uniqueIds(values: readonly string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 }
 
 function validateHistoryPoint(
@@ -63,6 +68,7 @@ function validateAthlete(
   value: unknown,
   index: number,
   seenAthleteIds: Set<string>,
+  cutoffDate: string | null,
   reasons: string[],
 ): RatingEngineAthleteResult | null {
   const prefix = `athletes[${index}]`;
@@ -101,6 +107,8 @@ function validateAthlete(
     !lastBoutDate
   ) {
     reasons.push(`${prefix}.invalid_last_bout_date`);
+  } else if (lastBoutDate && cutoffDate && lastBoutDate > cutoffDate) {
+    reasons.push(`${prefix}.last_bout_date_after_cutoff`);
   }
 
   if (
@@ -129,6 +137,7 @@ function validateAthlete(
   }
 
   const history: RatingEngineHistoryPoint[] = [];
+  const seenHistoryDates = new Set<string>();
   if (value.history !== undefined) {
     if (!Array.isArray(value.history)) {
       reasons.push(`${prefix}.invalid_history`);
@@ -140,7 +149,26 @@ function validateAthlete(
           historyIndex,
           reasons,
         );
-        if (validated) history.push(validated);
+        if (!validated) return;
+
+        const historyKey = `${isNonEmptyString(value.athleteId) ? value.athleteId.trim() : ''}::${
+          isNonEmptyString(value.pool) ? value.pool.trim() : ''
+        }::${validated.eventDate}`;
+        if (seenHistoryDates.has(historyKey)) {
+          reasons.push(
+            `athletes[${index}].history[${historyIndex}].duplicate_history_event_date`,
+          );
+        } else {
+          seenHistoryDates.add(historyKey);
+        }
+
+        if (cutoffDate && validated.eventDate > cutoffDate) {
+          reasons.push(
+            `athletes[${index}].history[${historyIndex}].history_event_date_after_cutoff`,
+          );
+        }
+
+        history.push(validated);
       });
     }
   }
@@ -191,9 +219,57 @@ function validateErrors(value: unknown, reasons: string[]): RatingEngineError[] 
   });
 }
 
+function validateSucceededAthleteSet(
+  athletes: RatingEngineAthleteResult[],
+  context: RatingEngineOutputValidationContext,
+  reasons: string[],
+): void {
+  const inputAthleteIds = new Set(uniqueIds(context.inputAthleteIds));
+  athletes.forEach((athlete, index) => {
+    if (!inputAthleteIds.has(athlete.athleteId)) {
+      reasons.push(`athletes[${index}].unexpected_athlete_id`);
+    }
+  });
+
+  if (context.expectedAthleteIds === null) {
+    reasons.push('completeness_context_missing');
+    return;
+  }
+
+  const expectedAthleteIds = uniqueIds(context.expectedAthleteIds);
+  if (expectedAthleteIds.length === 0) {
+    reasons.push('completeness_context_missing');
+    return;
+  }
+
+  for (const expectedId of expectedAthleteIds) {
+    if (!inputAthleteIds.has(expectedId)) {
+      reasons.push('expected_athlete_not_in_input');
+      break;
+    }
+  }
+
+  const returnedAthleteIds = new Set(athletes.map((athlete) => athlete.athleteId));
+  for (const expectedId of expectedAthleteIds) {
+    if (!returnedAthleteIds.has(expectedId)) {
+      reasons.push('incomplete_output');
+      break;
+    }
+  }
+
+  athletes.forEach((athlete, index) => {
+    if (
+      inputAthleteIds.has(athlete.athleteId) &&
+      !expectedAthleteIds.includes(athlete.athleteId)
+    ) {
+      reasons.push(`athletes[${index}].athlete_not_in_expected_result_set`);
+    }
+  });
+}
+
 export function validateRatingEngineOutput(
   value: unknown,
-  expectedSnapshotId: string,
+  context: RatingEngineOutputValidationContext,
 ): ValidationResult<RatingEngineOutput> {
   const reasons: string[] = [];
 
@@ -201,11 +277,32 @@ export function validateRatingEngineOutput(
     return { ok: false, reasons: ['invalid_output'] };
   }
 
+  if (!isNonEmptyString(context.snapshotId)) {
+    reasons.push('missing_validation_snapshot_id');
+  }
+
+  const cutoffAt = parseIsoDateTime(context.cutoffAt);
+  if (!cutoffAt) {
+    reasons.push('invalid_validation_cutoff_at');
+  }
+  const cutoffDate = cutoffAt ? cutoffAt.slice(0, 10) : null;
+
   if (!isNonEmptyString(value.runId)) reasons.push('missing_run_id');
   if (!isNonEmptyString(value.snapshotId)) {
     reasons.push('missing_snapshot_id');
-  } else if (value.snapshotId.trim() !== expectedSnapshotId) {
+  } else if (
+    isNonEmptyString(context.snapshotId) &&
+    value.snapshotId.trim() !== context.snapshotId.trim()
+  ) {
     reasons.push('snapshot_mismatch');
+  }
+
+  if (
+    isNonEmptyString(value.runId) &&
+    isNonEmptyString(value.snapshotId) &&
+    value.runId.trim() === value.snapshotId.trim()
+  ) {
+    reasons.push('run_id_equals_snapshot_id');
   }
 
   if (!isNonEmptyString(value.contractVersion)) {
@@ -244,10 +341,12 @@ export function validateRatingEngineOutput(
           athlete,
           index,
           seenAthleteIds,
+          cutoffDate,
           reasons,
         );
         if (validated) athletes.push(validated);
       });
+      validateSucceededAthleteSet(athletes, context, reasons);
     }
     if (errors.length > 0) {
       reasons.push('succeeded_with_errors');

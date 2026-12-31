@@ -1,8 +1,19 @@
-import type { RatingEngineInput, RatingEngineOutput } from './types.js';
+import { buildRatingEngineOutputValidationContext } from './output-context.js';
+import type {
+  RatingEngineInput,
+  RatingEngineOutput,
+  RatingEngineOutputValidationContext,
+} from './types.js';
 import {
   RATING_ENGINE_CONTRACT_VERSION,
   SYNTHETIC_MOCK_NOTICE,
 } from './version.js';
+
+export const SYNTHETIC_EXPECTED_ATHLETE_IDS = [
+  'SYN-ATH-001',
+  'SYN-ATH-002',
+  'SYN-ATH-003',
+] as const;
 
 export const SYNTHETIC_RATING_ENGINE_INPUT: RatingEngineInput = {
   contractVersion: RATING_ENGINE_CONTRACT_VERSION,
@@ -42,6 +53,15 @@ export const SYNTHETIC_RATING_ENGINE_INPUT: RatingEngineInput = {
     },
   ],
 };
+
+export function syntheticOutputValidationContext(
+  expectedAthleteIds: readonly string[] | null = SYNTHETIC_EXPECTED_ATHLETE_IDS,
+): RatingEngineOutputValidationContext {
+  return buildRatingEngineOutputValidationContext(
+    SYNTHETIC_RATING_ENGINE_INPUT,
+    expectedAthleteIds,
+  );
+}
 
 export const SYNTHETIC_MOCK_OUTPUT: RatingEngineOutput = {
   runId: 'SYN-RUN-001',
